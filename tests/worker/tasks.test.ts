@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter } from '@michrazon/core';
+import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter, SourceRow } from '@michrazon/core';
+import { ApifyError, ApifyGovTendersAdapter, MrGovListingAdapter } from '@michrazon/adapters';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ChatCompletionsClassifier,
   JevClassifier,
@@ -15,7 +18,7 @@ import { runDigestBuild, runDigestSend } from '../../apps/worker/src/tasks/diges
 import { runHousekeeping } from '../../apps/worker/src/tasks/housekeeping';
 import { runTick } from '../../apps/worker/src/tick';
 import { makeFakeDb } from '../helpers/fakeDb';
-import { silentLogger } from '../helpers/mockHttp';
+import { makeMockHttp, silentLogger } from '../helpers/mockHttp';
 
 const NOW = new Date('2026-01-18T05:10:00Z'); // Sun 05:10 UTC = 07:10 JLM? (winter +2 => 07:10)
 
@@ -46,8 +49,29 @@ const GOOD_LLM: LlmProvider = {
   },
 };
 
+type TestSourceId = 'datagov_beersheva' | 'mrgov_listing' | 'apify_gov_tenders';
+const HOSTS: Record<TestSourceId, string> = {
+  datagov_beersheva: 'data.gov.il',
+  mrgov_listing: 'mr.gov.il',
+  apify_gov_tenders: 'api.apify.com',
+};
+const sourceRow = (id: TestSourceId, enabled = true): SourceRow => ({
+  id,
+  tier: id === 'datagov_beersheva' ? 'green' : 'yellow',
+  host: HOSTS[id],
+  enabled,
+  min_interval_s: 10,
+  max_requests_per_run: 60,
+  attribution_text: 'attribution',
+  notes: null,
+});
+
 function workerDeps(overrides?: Partial<WorkerDeps>) {
   const fake = makeFakeDb({ now: () => NOW });
+  // Both sources enabled by default; kill-switch tests flip them off.
+  fake.sources.set('datagov_beersheva', sourceRow('datagov_beersheva'));
+  fake.sources.set('mrgov_listing', sourceRow('mrgov_listing'));
+  fake.sources.set('apify_gov_tenders', sourceRow('apify_gov_tenders'));
   const sent: OutboundEmail[] = [];
   const alerts = new MemoryAlertSink();
   const sender = new SuppressionAwareSender({
@@ -96,6 +120,162 @@ describe('ingest task', () => {
     const again = await runIngest(deps, adapter);
     expect(again).toBeNull();
     expect(fake.tenders.size).toBe(1);
+  });
+});
+
+describe('ingest kill switch (sources.enabled)', () => {
+  const spyAdapter = (id: 'datagov_beersheva' | 'mrgov_listing') => {
+    const a = adapterWith([{ ...TENDER, source_id: id }], id);
+    let calls = 0;
+    const inner = a.fetchSince.bind(a);
+    a.fetchSince = (ctx, since) => {
+      calls += 1;
+      return inner(ctx, since);
+    };
+    return { adapter: a, calls: () => calls };
+  };
+
+  it('does not fetch a source whose sources.enabled is false', async () => {
+    const { deps, fake, alerts } = workerDeps();
+    fake.sources.set('mrgov_listing', sourceRow('mrgov_listing', false));
+    const { adapter, calls } = spyAdapter('mrgov_listing');
+    const res = await runIngest(deps, adapter);
+    expect(res).toBeNull();
+    expect(calls()).toBe(0);
+    expect(fake.tenders.size).toBe(0);
+    expect(fake.runs).toHaveLength(0); // no pipeline_runs row, no alert
+    expect(alerts.alerts).toHaveLength(0);
+  });
+
+  it('fails closed when the source has no sources row', async () => {
+    const { deps, fake } = workerDeps();
+    fake.sources.delete('mrgov_listing');
+    const { adapter, calls } = spyAdapter('mrgov_listing');
+    expect(await runIngest(deps, adapter)).toBeNull();
+    expect(calls()).toBe(0);
+  });
+
+  it('runs the source again once it is re-enabled', async () => {
+    const { deps, fake } = workerDeps();
+    fake.sources.set('mrgov_listing', sourceRow('mrgov_listing', false));
+    const { adapter, calls } = spyAdapter('mrgov_listing');
+    expect(await runIngest(deps, adapter)).toBeNull();
+    fake.sources.set('mrgov_listing', sourceRow('mrgov_listing', true));
+    expect((await runIngest(deps, adapter))?.status).toBe('ok');
+    expect(calls()).toBe(1);
+  });
+
+  it('a disabled source in the tick is skipped while other tasks still run', async () => {
+    const { deps, fake } = workerDeps();
+    fake.sources.set('datagov_beersheva', sourceRow('datagov_beersheva', false));
+    const { adapter, calls } = spyAdapter('datagov_beersheva');
+    deps.adapters['datagov_beersheva'] = adapter;
+    // 2026-01-18 03:00 UTC = 05:00 JLM -> ingest window
+    await runTick(deps, new MemoryAlertSink(), new Date('2026-01-18T03:00:00Z'));
+    expect(calls()).toBe(0);
+    expect(fake.tenders.size).toBe(0);
+  });
+});
+
+describe('mrgov ingest never reports an empty run as success', () => {
+  const ROBOTS = 'https://mr.gov.il/robots.txt';
+  const page = (p: number) => `https://mr.gov.il/ilgstorefront/he/search/?page=${p}`;
+
+  it('records a failed run and raises an alert when page 1 parses to 0 items', async () => {
+    const { http } = makeMockHttp({
+      [ROBOTS]: { body: '<html>home</html>' },
+      [page(1)]: { body: '<html><body><div>no tenders here</div></body></html>' },
+    });
+    const { deps, fake, alerts } = workerDeps({ http });
+    const res = await runIngest(deps, new MrGovListingAdapter({ listingPageUrl: page }));
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toMatch(/0 items/);
+    expect(fake.runs.at(-1)?.status).toBe('failed');
+    expect(alerts.alerts.some((a) => a.severity === 'critical' && a.subject.includes('mrgov_listing'))).toBe(true);
+  });
+});
+
+describe('apify gov tenders through the ingest pipeline', () => {
+  const ITEMS = JSON.parse(
+    readFileSync(join(__dirname, '../fixtures/apify/gov_tenders_items.synthetic.json'), 'utf8'),
+  ) as unknown[];
+  const at = new Date('2026-12-21T10:00:00Z');
+  const runner = (items: unknown[] | Error) => {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      runSyncGetItems: async () => {
+        calls += 1;
+        if (items instanceof Error) throw items;
+        return items;
+      },
+    };
+  };
+
+  it('is skipped while its sources row is disabled (the seeded default)', async () => {
+    const { deps, fake } = workerDeps({ now: () => at });
+    fake.sources.set('apify_gov_tenders', sourceRow('apify_gov_tenders', false));
+    const r = runner(ITEMS);
+    expect(await runIngest(deps, new ApifyGovTendersAdapter({ runner: r }))).toBeNull();
+    expect(r.calls()).toBe(0);
+  });
+
+  it('upserts open office/central tenders once, idempotent across runs', async () => {
+    const { deps, fake } = workerDeps({ now: () => at });
+    const res = await runIngest(deps, new ApifyGovTendersAdapter({ runner: runner(ITEMS) }));
+    expect(res?.status).toBe('ok');
+    expect(res?.counts).toMatchObject({ inserted: 3, emitted: 3, skipped: 1 });
+    const keys = [...fake.tenders.keys()].sort();
+    expect(keys).toEqual([
+      'apify_gov_tenders|4000700101',
+      'apify_gov_tenders|4000700102',
+      'apify_gov_tenders|4000700103',
+    ]);
+    for (const t of fake.tenders.values()) expect(t.open_data_fields ?? null).toBeNull();
+  });
+
+  it('records a failed run with an alert when Apify returns nothing', async () => {
+    const { deps, alerts } = workerDeps({ now: () => at });
+    const res = await runIngest(deps, new ApifyGovTendersAdapter({ runner: runner([]) }));
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toMatch(/0 records/);
+    expect(alerts.alerts.some((a) => a.severity === 'critical' && a.subject.includes('apify_gov_tenders'))).toBe(true);
+  });
+
+  it('records a failed run when Apify rejects the token', async () => {
+    const { deps, alerts } = workerDeps({ now: () => at });
+    const err = new ApifyError('auth', 'Apify returned HTTP 401', 401);
+    const res = await runIngest(deps, new ApifyGovTendersAdapter({ runner: runner(err) }));
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toBe('Apify returned HTTP 401');
+    expect(alerts.alerts).toHaveLength(1);
+  });
+});
+
+describe('digest build: cross-source dedup', () => {
+  it('puts one item in the digest when mr.gov.il and Apify carry the same tender', async () => {
+    const at = new Date('2026-12-21T05:10:00Z'); // Mon 07:10 Jerusalem
+    const { deps, fake } = workerDeps({ now: () => at });
+    const url = 'https://mr.gov.il/ilgstorefront/he/p/4000700101';
+    const base = { title: 'פיתוח מערכת מידע', publisher: 'משרד הכלכלה', official_url: url };
+    await runIngest(
+      deps,
+      adapterWith([{ ...base, source_id: 'mrgov_listing', source_tender_id: '12-2026' }], 'mrgov_listing'),
+    );
+    await runIngest(deps, {
+      ...adapterWith([{ ...base, source_id: 'apify_gov_tenders', source_tender_id: '4000700101' }]),
+      id: 'apify_gov_tenders',
+      tier: 'yellow',
+    });
+    expect(fake.tenders.size).toBe(2);
+    await runClassify(deps);
+    const res = await runDigestBuild(deps);
+    expect(res?.counts).toMatchObject({ items: 1, cross_source_duplicates: 1 });
+    const digest = [...fake.digests.values()][0]!;
+    const items = await fake.db.getDigestItems(digest.id);
+    expect(items).toHaveLength(1);
+    const kept = [...fake.tenders.values()].find((t) => t.id === items[0]!.tender_id)!;
+    expect(kept.source_id).toBe('mrgov_listing');
   });
 });
 

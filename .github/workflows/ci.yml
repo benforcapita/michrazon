@@ -18,7 +18,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm build:worker
       - run: pnpm --filter @michrazon/web build
       - run: pnpm test
+      # Local no-email dry runs: embedded Postgres, network and mail disabled.
+      - run: pnpm dryrun:local
       - run: pnpm ci:secret-scan
       - run: pnpm ci:guard

@@ -1,0 +1,84 @@
+[
+  {
+    "publicationId": 4000700101,
+    "tenderId": "12-2026",
+    "tenderType": "office",
+    "tenderTypeHe": "מכרז משרדי",
+    "pageTitle": "פיתוח ותחזוקת מערכת מידע לניהול פניות ציבור",
+    "publisher": "משרד הכלכלה והתעשייה",
+    "publishDate": "2026-12-10",
+    "claimDate": "2027-01-20T12:00:00",
+    "volume": 2500000,
+    "contractVolume": 2500000,
+    "currency": "ILS",
+    "awardees": [],
+    "changeType": "new",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000700101"
+  },
+  {
+    "publicationId": 4000700102,
+    "tenderId": "3-2026",
+    "tenderType": "central",
+    "tenderTypeHe": "מכרז מרכזי",
+    "pageTitle": "שירותי ענן ואבטחת מידע &amp; ניטור<br>למשרדי הממשלה",
+    "publisher": "מינהל הרכש הממשלתי",
+    "publishDate": "15/12/2026",
+    "claimDate": "05/02/2027 13:00",
+    "regulation": "",
+    "approvingLevel": "ועדת מכרזים מרכזית",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000700102"
+  },
+  {
+    "publicationId": 4000700103,
+    "tenderId": "7-2026",
+    "tenderType": "office",
+    "tenderTypeHe": "מכרז משרדי",
+    "pageTitle": "אספקת ריהוט משרדי",
+    "publisher": "משרד הבריאות",
+    "publishDate": "2026-12-01",
+    "claimDate": "2027-01-10",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000700103"
+  },
+  {
+    "publicationId": 4000700101,
+    "tenderId": "12-2026",
+    "tenderType": "office",
+    "pageTitle": "פיתוח ותחזוקת מערכת מידע לניהול פניות ציבור",
+    "publisher": "משרד הכלכלה והתעשייה",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000700101"
+  },
+  {
+    "publicationId": 4000618729,
+    "tenderId": "9-2026",
+    "tenderType": "exemptions",
+    "tenderTypeHe": "פטור ממכרז",
+    "pageTitle": "התקשרות בפטור עם ספק יחיד",
+    "publisher": "משרד האוצר",
+    "regulation": "תקנה 3(29) - ספק יחיד",
+    "awardees": [
+      {
+        "entityName": "חברה בע\"מ",
+        "entityKind": "company",
+        "entityId": "510000011"
+      }
+    ],
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000618729"
+  },
+  {
+    "publicationId": 4000700104,
+    "tenderId": "1-2026",
+    "tenderType": "office",
+    "pageTitle": "מכרז שמועד ההגשה שלו עבר",
+    "publisher": "משרד החינוך",
+    "claimDate": "2026-11-30",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000700104"
+  },
+  {
+    "publicationId": 4000700105,
+    "tenderId": "5-2026",
+    "tenderType": "office",
+    "pageTitle": "קישור לחוברת במקום לעמוד המכרז",
+    "publisher": "משרד התחבורה",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/attachment/ABC123/booklet"
+  }
+]

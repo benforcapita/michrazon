@@ -58,6 +58,76 @@ export function preferGreen<T extends DedupedTenderLike>(a: T, b: T): T {
   return a.source_id === 'datagov_beersheva' ? a : b;
 }
 
+/**
+ * Source preference when one tender reaches us from several sources: the
+ * open-licence (green) row first, then the direct mr.gov.il listing, then the
+ * Apify relay of the same notices. Unknown sources sort last.
+ */
+export const SOURCE_PREFERENCE = ['datagov_beersheva', 'mrgov_listing', 'apify_gov_tenders'] as const;
+
+const sourceRank = (id: string): number => {
+  const i = (SOURCE_PREFERENCE as readonly string[]).indexOf(id);
+  return i === -1 ? SOURCE_PREFERENCE.length : i;
+};
+
+/** Official URL with case-insensitive host, no fragment, no trailing slash. */
+export function canonicalOfficialUrl(raw: string): string {
+  try {
+    const u = new URL(raw);
+    u.hash = '';
+    const path = u.pathname.replace(/\/+$/, '');
+    return `${u.protocol}//${u.host.toLowerCase()}${path}${u.search}`;
+  } catch {
+    return raw.trim();
+  }
+}
+
+export interface CrossSourceDedupResult<T> {
+  kept: T[];
+  /** Items dropped because a preferred source carries the same tender. */
+  dropped: T[];
+}
+
+/**
+ * Collapse the same tender appearing under several sources (LLD §7). Two
+ * items are the same tender when their official URLs match, or when
+ * normalize(title)+publisher+published_at match (secondaryDedupKey, only when
+ * published_at is known on both). Keeps the preferred source's item, in the
+ * position of the first occurrence; same-source items are never merged.
+ */
+export function dedupeAcrossSources<
+  T extends {
+    source_id: string;
+    title: string;
+    publisher?: string | null;
+    published_at?: string | null;
+    official_url: string;
+  },
+>(items: readonly T[]): CrossSourceDedupResult<T> {
+  const slots: T[] = [];
+  const dropped: T[] = [];
+  const byKey = new Map<string, number>();
+  for (const item of items) {
+    const keys = [`url:${canonicalOfficialUrl(item.official_url)}`];
+    if (item.published_at) keys.push(`facts:${secondaryDedupKey(item)}`);
+    const hit = keys.map((k) => byKey.get(k)).find((i) => i !== undefined);
+    if (hit === undefined || slots[hit]!.source_id === item.source_id) {
+      const idx = slots.push(item) - 1;
+      for (const k of keys) if (!byKey.has(k)) byKey.set(k, idx);
+      continue;
+    }
+    const current = slots[hit]!;
+    if (sourceRank(item.source_id) < sourceRank(current.source_id)) {
+      slots[hit] = item;
+      dropped.push(current);
+    } else {
+      dropped.push(item);
+    }
+    for (const k of keys) if (!byKey.has(k)) byKey.set(k, hit);
+  }
+  return { kept: slots, dropped };
+}
+
 /** Which allowlisted fields differ between two tender fact sets. */
 export function changedFields(
   prev: Record<string, unknown>,

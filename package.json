@@ -14,7 +14,8 @@
     "build:worker": "pnpm --filter \"@michrazon/worker...\" run build",
     "test": "vitest run",
     "ci:secret-scan": "bash scripts/ci/secret-scan.sh",
-    "ci:guard": "bash scripts/ci/check-red-domains.sh && bash scripts/ci/check-2021-dataset.sh"
+    "ci:guard": "bash scripts/ci/check-red-domains.sh && bash scripts/ci/check-2021-dataset.sh",
+    "dryrun:local": "vitest run --config scripts/dev/vitest.dryrun.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

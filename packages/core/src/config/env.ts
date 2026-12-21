@@ -33,6 +33,10 @@ export const ENV_NAMES = [
   'DATAGOV_RESOURCE_URL', // direct single-file resource URL (preferred)
   'DATAGOV_DATASET_URL', // dataset page — provenance + official_url fallback
   'MRGOV_LISTING_URL', // listing URL template; '{page}' placeholder or ?page=N
+  'MRGOV_PAGE_BASE', // index of the first listing page: 0 or 1 (default 1)
+  'APIFY_TOKEN', // Apify API token (secret; worker only). Unset = Apify source off
+  'APIFY_TENDERS_ACTOR', // default nathanmyers/israel-gov-tenders-api
+  'APIFY_TENDERS_MAX_RESULTS', // records per run, 1-500 (default 50, free-tier cap)
 ] as const;
 
 export type EnvName = (typeof ENV_NAMES)[number];
@@ -71,6 +75,11 @@ export interface AppConfig {
   datagovResourceUrl?: string;
   datagovDatasetUrl?: string;
   mrgovListingUrl?: string;
+  /** Index of the first mr.gov.il listing page (0 or 1). */
+  mrgovPageBase?: 0 | 1;
+  apifyToken?: string;
+  apifyTendersActor?: string;
+  apifyTendersMaxResults?: number;
 }
 
 export class ConfigError extends Error {}
@@ -129,6 +138,16 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   optStr('DATAGOV_RESOURCE_URL', 'datagovResourceUrl');
   optStr('DATAGOV_DATASET_URL', 'datagovDatasetUrl');
   optStr('MRGOV_LISTING_URL', 'mrgovListingUrl');
+  optStr('APIFY_TOKEN', 'apifyToken');
+  optStr('APIFY_TENDERS_ACTOR', 'apifyTendersActor');
+  const apifyMax = opt(env, 'APIFY_TENDERS_MAX_RESULTS');
+  if (apifyMax !== undefined) {
+    const n = Number(apifyMax);
+    if (!Number.isInteger(n) || n < 1 || n > 500) {
+      throw new ConfigError('APIFY_TENDERS_MAX_RESULTS must be an integer in [1,500]');
+    }
+    cfg.apifyTendersMaxResults = n;
+  }
   const budget = opt(env, 'LLM_DAILY_BUDGET');
   if (budget !== undefined) {
     const n = Number(budget);
@@ -142,6 +161,11 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       throw new ConfigError('JEV_MIN_CONFIDENCE must be a number in [0,1]');
     }
     cfg.jevMinConfidence = n;
+  }
+  const pageBase = opt(env, 'MRGOV_PAGE_BASE');
+  if (pageBase !== undefined) {
+    if (pageBase !== '0' && pageBase !== '1') throw new ConfigError('MRGOV_PAGE_BASE must be 0 or 1');
+    cfg.mrgovPageBase = pageBase === '0' ? 0 : 1;
   }
   const jevTimeout = opt(env, 'JEV_TIMEOUT_MS');
   if (jevTimeout !== undefined) {

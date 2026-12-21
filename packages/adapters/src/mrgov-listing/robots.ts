@@ -7,21 +7,26 @@ const ROBOTS_URL = 'https://mr.gov.il/robots.txt';
  * the system behaves as if one exists (LLD §4.2): every run fetches it, and
  * if a real robots file appears with a relevant Disallow the adapter stops.
  *
- * Returns { allowed, reason }. Fails closed toward courtesy: an HTML body or
- * a redirected homepage response counts as "no robots file" and is allowed;
- * a real robots.txt is parsed and honored.
+ * Returns { allowed, reason, unreachable? }. An HTML body or a redirected
+ * homepage response counts as "no robots file" and is allowed; a real
+ * robots.txt is parsed and honored (a `MichrazonBot` group wins over `*`).
+ * Fails closed: if robots.txt cannot be fetched at all, the run stops.
  */
 export async function checkRobots(
   ctx: AdapterContext,
   paths: readonly string[],
-): Promise<{ allowed: boolean; reason: string }> {
+): Promise<{ allowed: boolean; reason: string; unreachable?: boolean }> {
   let res;
   try {
     res = await ctx.http.get(ROBOTS_URL, 'mrgov_listing');
-  } catch {
-    // Fetch failure (blocked/down) — behave as if unreachable, allow the run
-    // and let the ingest recorder surface it.
-    return { allowed: true, reason: 'robots.txt unreachable' };
+  } catch (e) {
+    // Fetch failure (blocked/down): we cannot tell whether crawling is
+    // allowed, so stop and let the ingest recorder surface it.
+    return {
+      allowed: false,
+      unreachable: true,
+      reason: `robots.txt unreachable (${e instanceof Error ? e.message : String(e)})`,
+    };
   }
   const finalUrl = new URL(res.url);
   if (finalUrl.pathname !== '/robots.txt') {
@@ -40,20 +45,29 @@ export async function checkRobots(
   return { allowed: true, reason: 'robots.txt allows listing paths' };
 }
 
-/** Disallow paths from the User-agent: * group (first matching group wins). */
-export function disallowedPaths(robotsBody: string): string[] {
-  const groups = robotsBody.split(/\n\s*\n/);
+export const OUR_AGENT = 'michrazonbot';
+
+/**
+ * Disallow paths that apply to us: the group naming `MichrazonBot` if there
+ * is one (RFC 9309: the most specific group wins), else the `*` group.
+ */
+export function disallowedPaths(robotsBody: string, agent: string = OUR_AGENT): string[] {
+  const groups = robotsBody.replace(/\r\n?/g, '\n').split(/\n\s*\n/);
+  let star: string[] | undefined;
   for (const group of groups) {
-    const lines = group.split('\n').map((l) => l.trim());
+    const lines = group
+      .split('\n')
+      .map((l) => l.replace(/#.*$/, '').trim())
+      .filter(Boolean);
     const agents = lines
       .filter((l) => /^user-agent\s*:/i.test(l))
-      .map((l) => l.split(':')[1]?.trim().toLowerCase());
-    if (agents.includes('*')) {
-      return lines
-        .filter((l) => /^disallow\s*:/i.test(l))
-        .map((l) => l.split(':')[1]?.trim() ?? '')
-        .filter(Boolean);
-    }
+      .map((l) => l.slice(l.indexOf(':') + 1).trim().toLowerCase());
+    const disallows = lines
+      .filter((l) => /^disallow\s*:/i.test(l))
+      .map((l) => l.slice(l.indexOf(':') + 1).trim())
+      .filter(Boolean);
+    if (agents.includes(agent.toLowerCase())) return disallows;
+    if (agents.includes('*') && star === undefined) star = disallows;
   }
-  return [];
+  return star ?? [];
 }
