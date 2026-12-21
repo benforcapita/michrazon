@@ -8,8 +8,8 @@ step is a deliberate action by Ben.
 - `apps/web` (Vercel): public pages + API. No cookies, sessions, analytics.
 - `apps/worker` (Railway cron `*/30 * * * *`): one tick dispatches tasks whose
   Asia/Jerusalem window is open. Task windows: housekeeping 03:00, ingest
-  datagov 05:00 + mrgov 05:20, classify 06:00, digest build 07:00 + send 07:30
-  + retry 08:30 (Sun–Thu), staleness 08:45.
+  datagov 05:00 + mrgov 05:20 + apify 05:30, classify 06:00, digest build
+  07:00 + send 07:30 + retry 08:30 (Sun–Thu), staleness 08:45.
 - Postgres (Supabase): RLS deny-all; app connects with service role.
 - Resend: transactional mail. **Open/click tracking must be off on the
   sending domain** — the deploy check fails otherwise (AC-11).
@@ -39,9 +39,13 @@ step is a deliberate action by Ben.
    tick fetches nothing from it.
    The `apify_gov_tenders` source (Apify Actor
    `nathanmyers/israel-gov-tenders-api`, office + central tenders, active only,
-   no exemptions) is seeded disabled by migration 0004, needs `APIFY_TOKEN`,
-   and is not on the tick schedule yet. Try it locally first with
-   `pnpm dryrun:local` (no network, no email; feed a saved Actor response with
+   no exemptions) is seeded disabled by migration 0004 and needs `APIFY_TOKEN`.
+   The tick runs it once a day at 05:30 (one Actor run, at most
+   `APIFY_TENDERS_MAX_RESULTS` records, default 50), but only while its row is
+   enabled; no migration enables it. Turn it on by hand after review and
+   deploy: `update sources set enabled = true where id = 'apify_gov_tenders'`
+   (staging first). Try it locally first with `pnpm dryrun:local` (no network,
+   no email; feed a saved Actor response with
    `APIFY_FIXTURE=path/to/items.json`).
 6. Smoke (staging DB, sends nothing): `pnpm build:worker`, then from
    `apps/worker` run

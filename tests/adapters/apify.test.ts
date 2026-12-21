@@ -7,6 +7,7 @@ import {
   ApifyError,
   ApifyGovTenderFacts,
   ApifyGovTendersAdapter,
+  DEFAULT_APIFY_MAX_RESULTS,
   FORBIDDEN_MRGOV_KEYS,
   apifyGovTendersInput,
   normalizeApifyRecord,
@@ -20,6 +21,9 @@ import { makeCtx } from '../helpers/mockHttp';
 
 const ITEMS = JSON.parse(
   readFileSync(join(__dirname, '../fixtures/apify/gov_tenders_items.synthetic.json'), 'utf8'),
+) as unknown[];
+const LIVE_SHAPE = JSON.parse(
+  readFileSync(join(__dirname, '../fixtures/apify/gov_tenders_items.live-shape.json'), 'utf8'),
 ) as unknown[];
 const NOW = new Date('2026-12-21T10:00:00Z');
 const TOKEN = 'fake-apify-token-for-tests-only';
@@ -244,6 +248,59 @@ describe('apify-gov-tenders adapter (facts-only)', () => {
   });
 });
 
+describe('apify-gov-tenders adapter: verified live record shape', () => {
+  it('maps the live-shape fixture exactly and keeps listing facts only', async () => {
+    const { runner } = runnerOf(LIVE_SHAPE);
+    const a = new ApifyGovTendersAdapter({ runner });
+    const out = await collect(a);
+
+    expect(out).toEqual([
+      {
+        source_id: 'apify_gov_tenders',
+        source_tender_id: '4000800001',
+        title: 'מכרז לדוגמה: שירותי פיתוח תוכנה',
+        publisher: 'משרד לדוגמה א',
+        published_at: '2026-12-14',
+        // claimDate 2027-01-20T12:00:00 Israel winter time (+02:00) -> 10:00 UTC
+        submission_deadline: '2027-01-20T10:00:00.000Z',
+        official_url: 'https://mr.gov.il/ilgstorefront/he/p/4000800001',
+      },
+      {
+        source_id: 'apify_gov_tenders',
+        source_tender_id: '4000800002',
+        title: 'מכרז לדוגמה: אספקת ציוד מחשוב',
+        publisher: 'משרד לדוגמה ב',
+        published_at: '2026-12-16',
+        // claimDate 2027-04-15T12:00:00 Israel summer time (+03:00) -> 09:00 UTC
+        submission_deadline: '2027-04-15T09:00:00.000Z',
+        official_url: 'https://mr.gov.il/ilgstorefront/he/p/4000800002',
+      },
+    ]);
+    // bare "תל-אביב-יפו" publisher is the RED municipality; the 4th is past its claimDate
+    expect(a.excluded).toEqual({ exemption: 0, expired: 1, excluded_publisher: 1, duplicate: 0 });
+    expect(a.counts).toEqual({ emitted: 2, skipped: 0 });
+
+    for (const t of out) {
+      expect(ApifyGovTenderFacts.safeParse(t).success).toBe(true);
+      for (const k of [
+        'description',
+        'volume',
+        'awardees',
+        'status',
+        'decision',
+        'subjects',
+        'lastUpdateDate',
+        'tenderId',
+        'tenderType',
+        'open_data_fields',
+      ]) {
+        expect(t).not.toHaveProperty(k);
+      }
+      expect(JSON.stringify(t)).not.toContain('placeholder');
+    }
+  });
+});
+
 describe('normalizeApifyRecord', () => {
   const base = {
     publicationId: 1,
@@ -289,7 +346,22 @@ describe('normalizeApifyRecord', () => {
     const rec = { ...base, pageTitle: 'עיריית ירושלים - שירותי ענן' };
     expect(normalizeApifyRecord(rec, NOW).excluded).toBe('excluded_publisher');
   });
-  it.each(['עיריית חיפה', 'משרד ירושלים ומורשת', 'משרד הבריאות'])('keeps %s', (publisher) => {
+  it.each(['תל-אביב-יפו', ' תל אביב-יפו ', 'תל אביב יפו', 'Tel Aviv-Yafo'])(
+    'excludes the bare Tel Aviv-Yafo publisher %s',
+    (publisher) => {
+      expect(normalizeApifyRecord({ ...base, publisher }, NOW).excluded).toBe('excluded_publisher');
+    },
+  );
+  it.each([
+    'עיריית חיפה',
+    'משרד ירושלים ומורשת',
+    'משרד הבריאות',
+    'אוניברסיטת תל אביב',
+    'משרד הפנים - מחוז תל אביב',
+    'תל אביב',
+    'בת ים',
+    'נמל תל אביב-יפו',
+  ])('keeps %s', (publisher) => {
     expect(normalizeApifyRecord({ ...base, publisher }, NOW).item?.publisher).toBe(publisher);
   });
   it('falls back to type:tenderId when there is no publication id', () => {
@@ -319,6 +391,17 @@ describe('Apify config + factory', () => {
     const a = buildApifyGovTendersAdapter(loadConfig({ APIFY_TOKEN: TOKEN }), fetchImpl);
     expect(a?.id).toBe('apify_gov_tenders');
     expect(calls).toHaveLength(0);
+  });
+  it('defaults to 50 results per run and sends the fixed input', () => {
+    expect(DEFAULT_APIFY_MAX_RESULTS).toBe(50);
+    expect(apifyGovTendersInput(DEFAULT_APIFY_MAX_RESULTS)).toEqual({
+      query: '',
+      tenderTypes: ['office', 'central'],
+      includeExemptions: false,
+      activeOnly: true,
+      onlyNew: false,
+      maxResults: 50,
+    });
   });
   it('validates APIFY_TENDERS_MAX_RESULTS', () => {
     expect(loadConfig({ APIFY_TENDERS_MAX_RESULTS: '25' }).apifyTendersMaxResults).toBe(25);

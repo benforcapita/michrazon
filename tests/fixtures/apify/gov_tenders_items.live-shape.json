@@ -1,0 +1,61 @@
+[
+  {
+    "publicationId": 4000800001,
+    "tenderId": "21-2026",
+    "tenderType": "office",
+    "pageTitle": "מכרז לדוגמה: שירותי פיתוח תוכנה",
+    "publisher": "משרד לדוגמה א",
+    "publicationDate": "2026-12-14",
+    "claimDate": "2027-01-20T12:00:00",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000800001",
+    "status": "placeholder-status",
+    "decision": "placeholder-decision",
+    "subjects": ["placeholder-subject-1", "placeholder-subject-2"],
+    "lastUpdateDate": "2026-12-18",
+    "description": "placeholder description text that must never be stored",
+    "volume": 1000000,
+    "awardees": [{ "entityName": "placeholder awardee" }]
+  },
+  {
+    "publicationId": 4000800002,
+    "tenderId": "4-2026",
+    "tenderType": "central",
+    "pageTitle": "מכרז לדוגמה: אספקת ציוד מחשוב",
+    "publisher": "משרד לדוגמה ב",
+    "publicationDate": "2026-12-16",
+    "claimDate": "2027-04-15T12:00:00",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000800002",
+    "status": "placeholder-status",
+    "decision": "placeholder-decision",
+    "subjects": ["placeholder-subject-1"],
+    "lastUpdateDate": "2026-12-19"
+  },
+  {
+    "publicationId": 4000800003,
+    "tenderId": "8-2026",
+    "tenderType": "office",
+    "pageTitle": "מכרז לדוגמה: שירותי ניקיון",
+    "publisher": "תל-אביב-יפו",
+    "publicationDate": "2026-12-15",
+    "claimDate": "2027-01-25T12:00:00",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000800003",
+    "status": "placeholder-status",
+    "decision": "placeholder-decision",
+    "subjects": [],
+    "lastUpdateDate": "2026-12-15"
+  },
+  {
+    "publicationId": 4000800004,
+    "tenderId": "1-2026",
+    "tenderType": "office",
+    "pageTitle": "מכרז לדוגמה: מועד ההגשה עבר",
+    "publisher": "משרד לדוגמה א",
+    "publicationDate": "2026-11-01",
+    "claimDate": "2026-12-01T12:00:00",
+    "sourceUrl": "https://mr.gov.il/ilgstorefront/he/p/4000800004",
+    "status": "placeholder-status",
+    "decision": "placeholder-decision",
+    "subjects": ["placeholder-subject-1"],
+    "lastUpdateDate": "2026-12-02"
+  }
+]

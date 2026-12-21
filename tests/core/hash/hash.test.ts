@@ -8,6 +8,7 @@ import {
   dedupeAcrossSources,
   preferGreen,
   secondaryDedupKey,
+  publishedDay,
   tenderContentHash,
 } from '@michrazon/core';
 
@@ -117,5 +118,36 @@ describe('dedupeAcrossSources', () => {
   it('canonicalOfficialUrl lowercases the host and drops fragments and trailing slashes', () => {
     expect(canonicalOfficialUrl('https://MR.gov.il/a/b/#top')).toBe('https://mr.gov.il/a/b');
     expect(canonicalOfficialUrl('https://mr.gov.il/a?x=1')).toBe('https://mr.gov.il/a?x=1');
+  });
+
+  it('canonicalOfficialUrl treats http/https and a leading www. as the same page', () => {
+    const key = 'https://mr.gov.il/ilgstorefront/he/p/1';
+    expect(canonicalOfficialUrl('http://mr.gov.il/ilgstorefront/he/p/1')).toBe(key);
+    expect(canonicalOfficialUrl('https://www.mr.gov.il/ilgstorefront/he/p/1/')).toBe(key);
+    expect(canonicalOfficialUrl('http://WWW.MR.gov.il/ilgstorefront/he/p/1#x')).toBe(key);
+    // only a leading www. goes; other subdomains stay distinct
+    expect(canonicalOfficialUrl('https://www2.mr.gov.il/p/1')).toBe('https://www2.mr.gov.il/p/1');
+  });
+
+  it('dedupes across http/https and www. variants of the same official URL', () => {
+    const mr = t('mrgov_listing', '400', { official_url: 'http://www.mr.gov.il/ilgstorefront/he/p/400' });
+    const apify = t('apify_gov_tenders', '400');
+    const { kept, dropped } = dedupeAcrossSources([apify, mr]);
+    expect(kept).toEqual([mr]);
+    expect(dropped).toEqual([apify]);
+  });
+
+  it('handles published_at as a Date (node-postgres date column) without throwing', () => {
+    const d = new Date(2026, 11, 10); // local midnight, as node-postgres builds it
+    const mr = { ...t('mrgov_listing', 'a', { official_url: 'https://mr.gov.il/x/a' }), published_at: d };
+    const apify = t('apify_gov_tenders', 'b', { published_at: '2026-12-10' });
+    expect(() => dedupeAcrossSources([mr, apify])).not.toThrow();
+    expect(dedupeAcrossSources([mr, apify]).kept).toEqual([mr]);
+    expect(publishedDay(d)).toBe('2026-12-10');
+    expect(publishedDay(new Date('nope'))).toBe('');
+    expect(publishedDay(undefined)).toBe('');
+    expect(publishedDay(20261210)).toBe('');
+    const bad = { ...t('mrgov_listing', 'c', { official_url: 'https://mr.gov.il/x/c' }), published_at: new Date('nope') };
+    expect(() => dedupeAcrossSources([bad, apify])).not.toThrow();
   });
 });

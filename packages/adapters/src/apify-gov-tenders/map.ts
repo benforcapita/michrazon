@@ -4,14 +4,15 @@ import { cleanText } from '../mrgov-listing/parse.ts';
 import { namesRedMunicipality } from '../redPublisher.ts';
 import type { ApifyGovTenderFactsT } from './schema.ts';
 
-// Map one Apify dataset record to listing facts. Field names come from the
-// Actor's README sample (publicationId, tenderId, tenderType, pageTitle,
-// publisher, sourceUrl). Its date fields are not shown in that sample: the
-// README only names claimDate / endDate in the activeOnly filter. So dates
-// are read from a short list of likely names and left out when none parse;
-// they are confirmed against a real response before this source is enabled.
+// Map one Apify dataset record to listing facts. A live read-only probe
+// (Ben, 2026-12-21, maxResults 5, 5/5 mapped) confirmed the record shape:
+// publicationId (number), tenderId, tenderType, pageTitle, publisher,
+// publicationDate "YYYY-MM-DD", claimDate "YYYY-MM-DDTHH:mm:ss" in Israel
+// local time, sourceUrl https://mr.gov.il/ilgstorefront/he/p/<id>, plus
+// status, decision, subjects and lastUpdateDate, which are not kept. The
+// other date names stay as fallbacks in case the Actor renames a field.
 
-const PUBLISHED_KEYS = ['publishDate', 'publishedAt', 'publicationDate', 'startDate'] as const;
+const PUBLISHED_KEYS = ['publicationDate', 'publishDate', 'publishedAt', 'startDate'] as const;
 const DEADLINE_KEYS = ['claimDate', 'endDate', 'submissionDeadline', 'lastDate'] as const;
 
 

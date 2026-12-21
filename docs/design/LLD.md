@@ -582,6 +582,7 @@ Railway cron עובד ב-UTC ואינו עוקב DST. הפתרון: ה-cron רץ
 |---|---|---|---|
 | ingest `datagov_beersheva` | 05:00 | כל יום | המאגר התעדכן 01:04 ב-22.11 (תצפית יחידה; לוודא תבנית) |
 | ingest `mrgov_listing` | 05:20 | כל יום | קצב נמוך, תקרה 60 בקשות |
+| ingest `apify_gov_tenders` | 05:30 | כל יום | ריצת Actor אחת ביום, עד `APIFY_TENDERS_MAX_RESULTS` (ברירת מחדל 50); רץ רק כש-`sources.enabled` |
 | classify (טיפול בכל מכרז חדש/ששונה) | 06:00 | כל יום | עד `LLM_DAILY_BUDGET` |
 | בניית דיגסט | 07:00 | א'–ה' | הנחה |
 | שליחת דיגסט | 07:30 | א'–ה' | הנחה (Q13 ב-HLD); בצ'אנקים, קצב לפי Resend (TBD) |

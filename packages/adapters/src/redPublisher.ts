@@ -12,7 +12,21 @@ const HEBREW_RE = new RegExp(`${MUNI_HE}${SEP}(?:${TLV_HE}|${JLM_HE})`);
 const ENGLISH_RE =
   /\b(?:(?:tel[\s-]*aviv(?:[\s-]*(?:yafo|jaffa))?|jerusalem)\s+(?:municipality|city\s+(?:hall|council))|(?:municipality|city)\s+of\s+(?:tel[\s-]*aviv(?:[\s-]*(?:yafo|jaffa))?|jerusalem))\b/i;
 
-/** True when a publisher name or title names the Tel Aviv-Yafo or Jerusalem municipality. */
+// A publisher that is just the city's full name, with no "municipality" word,
+// is the Tel Aviv-Yafo municipality (mr.gov.il lists it as "תל-אביב-יפו").
+// Anchored to the whole trimmed text and requiring "יפו", so a ministry, a
+// university or "משרד ... תל אביב" never matches.
+const BARE_TLV_YAFO_RE = new RegExp(
+  String.raw`^(?:תל${SEP}אביב${SEP}יפו|tel${SEP}aviv${SEP}(?:yafo|jaffa))$`,
+  'i',
+);
+
+/**
+ * True when a publisher name or title names the Tel Aviv-Yafo or Jerusalem
+ * municipality, or is exactly the bare name "תל-אביב-יפו" (any separators).
+ */
 export function namesRedMunicipality(...texts: (string | undefined | null)[]): boolean {
-  return texts.some((t) => !!t && (HEBREW_RE.test(t) || ENGLISH_RE.test(t)));
+  return texts.some(
+    (t) => !!t && (HEBREW_RE.test(t) || ENGLISH_RE.test(t) || BARE_TLV_YAFO_RE.test(t.trim())),
+  );
 }
