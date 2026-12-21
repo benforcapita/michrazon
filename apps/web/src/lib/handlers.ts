@@ -9,6 +9,7 @@ import {
 import type { HandlerRequest, HandlerResult } from './http';
 import { html, json } from './http';
 import type { RateLimiter } from './rateLimit';
+import { createRateLimiter } from './rateLimit';
 
 export const CONSENT_TEXT_VERSION = 'v1';
 
@@ -18,8 +19,19 @@ export interface WebDeps {
   baseUrl: string; // e.g. https://michrazon.example — for token URLs in mail
   rateLimiter: RateLimiter;
   sendConfirmEmail: (to: string, confirmUrl: string) => Promise<void>;
+  /**
+   * Per-address guard on re-sending the confirm email to an existing
+   * `pending` subscriber (keyed by normalized email). Defaults to
+   * CONFIRM_RESEND_LIMIT per CONFIRM_RESEND_WINDOW_MS.
+   */
+  confirmResendLimiter?: RateLimiter;
   now?: () => number;
 }
+
+export const CONFIRM_RESEND_LIMIT = 3;
+export const CONFIRM_RESEND_WINDOW_MS = 60 * 60 * 1000; // 3 resends/address/hour
+
+const defaultConfirmResendLimiter = createRateLimiter(CONFIRM_RESEND_LIMIT, CONFIRM_RESEND_WINDOW_MS);
 
 const emailSchema = z.string().trim().email().max(254);
 export const emailNorm = (email: string): string => email.trim().toLowerCase();
@@ -69,8 +81,15 @@ export async function handleSubscribe(req: HandlerRequest, deps: WebDeps): Promi
       return reopened;
     });
     if (!sub) return json(200, SUBSCRIBE_OK);
+  } else if (existing.status === 'pending') {
+    // A pending row may never have received its confirm email (e.g. the first
+    // send failed after the insert). Re-send, guarded per address so the form
+    // can't be used to flood an inbox. No new row, no new consent event.
+    const limiter = deps.confirmResendLimiter ?? defaultConfirmResendLimiter;
+    if (!limiter.allow(`confirm-resend:${norm}`, deps.now?.())) return json(200, SUBSCRIBE_OK);
+    sub = existing;
   } else {
-    // active/pending: nothing to do; cancelled/bounced/complained: never auto-reopened.
+    // active: nothing to do; cancelled/bounced/complained: never auto-reopened.
     return json(200, SUBSCRIBE_OK);
   }
   const token = createToken({ sub: sub.id, act: 'confirm', secrets: deps.secrets });

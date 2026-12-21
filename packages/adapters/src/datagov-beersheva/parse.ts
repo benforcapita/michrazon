@@ -93,8 +93,11 @@ export function parseIsraeliDate(
   const rest = s.slice(m[0].length).trim();
   let hour: number | undefined;
   let minute: number | undefined;
-  const t = /(\d{1,2}):(\d{2})/.exec(rest);
-  if (t) {
+  // Wall time is optional: "HH:mm" or "HH:mm:ss" (CKAN exports
+  // "22/12/2026 12:00:00"). Seconds are accepted and dropped; an out-of-range
+  // time is ignored rather than trusted.
+  const t = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(rest);
+  if (t && Number(t[1]) <= 23 && Number(t[2]) <= 59 && (t[3] === undefined || Number(t[3]) <= 59)) {
     hour = Number(t[1]);
     minute = Number(t[2]);
   }

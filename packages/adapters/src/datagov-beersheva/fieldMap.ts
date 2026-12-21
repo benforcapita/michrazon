@@ -29,6 +29,8 @@ export const DEFAULT_FIELD_MAP: DatagovFieldMap = {
   title: [
     'שם המכרז',
     'שם_המכרז',
+    'שם מכרז',
+    'שם_מכרז',
     'נושא המכרז',
     'כותרת',
     'tender_name',
@@ -42,11 +44,17 @@ export const DEFAULT_FIELD_MAP: DatagovFieldMap = {
     'תאריך פתיחה',
     'publish_date',
     'published_at',
+    // Live Beersheva CKAN resource has no publish date; last-update is the
+    // closest signal, so it is a fallback only.
+    'תאריך עדכון',
+    'תאריך_עדכון',
   ],
   submission_deadline: [
     'מועד אחרון להגשה',
     'מועד_אחרון_להגשה',
     'מועד אחרון להגשת הצעה',
+    'תאריך אחרון להגשה',
+    'תאריך_אחרון_להגשה',
     'תאריך הגשה',
     'submission_deadline',
     'deadline',
@@ -56,10 +64,21 @@ export const DEFAULT_FIELD_MAP: DatagovFieldMap = {
 
 const norm = (s: string): string => s.trim().replace(/\s+/g, ' ');
 
+/**
+ * Normalize a source column name for matching: whitespace-collapsed and
+ * case-insensitive (so CKAN's `URL` matches the `url` candidate). Lowercasing
+ * leaves Hebrew untouched. Used for keys only, never for values.
+ */
+const normKey = (s: string): string => norm(s).toLowerCase();
+
 function pick(record: Record<string, unknown>, candidates: readonly string[]): unknown {
-  const lookup = new Map(Object.keys(record).map((k) => [norm(k), k]));
+  const lookup = new Map<string, string>();
+  for (const k of Object.keys(record)) {
+    const nk = normKey(k);
+    if (!lookup.has(nk)) lookup.set(nk, k);
+  }
   for (const c of candidates) {
-    const key = lookup.get(norm(c));
+    const key = lookup.get(normKey(c));
     if (key !== undefined && record[key] !== '' && record[key] != null) return record[key];
   }
   return undefined;
@@ -145,13 +164,13 @@ export function normalizeRecord(
       ...map.published_at,
       ...map.submission_deadline,
       ...map.official_url,
-    ].map(norm),
+    ].map(normKey),
   );
-  const allow = opts.openDataAllowlist?.map(norm);
+  const allow = opts.openDataAllowlist?.map(normKey);
   const extra: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(record)) {
     if (k.startsWith('_') || v === '' || v == null) continue; // CKAN internals (_id)
-    const nk = norm(k);
+    const nk = normKey(k);
     if (mapped.has(nk)) continue;
     if (allow && !allow.includes(nk)) continue;
     extra[k] = v;

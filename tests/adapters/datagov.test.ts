@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DatagovBeershevaAdapter, normalizeRecord } from '@michrazon/adapters';
+import { DatagovBeershevaAdapter, normalizeRecord, parseIsraeliDate } from '@michrazon/adapters';
 import { makeCtx, makeMockHttp } from '../helpers/mockHttp';
 
 const FIXTURES = join(__dirname, '../fixtures/datagov');
@@ -67,5 +67,88 @@ describe('datagov-beersheva adapter', () => {
       { datasetUrl: DATASET },
     );
     expect(outcome.tender?.official_url).toBe(DATASET);
+  });
+});
+
+// Exact column names and sample values from the live Beersheva CKAN resource
+// (data.gov.il resource 6a281768-…, Dec 2026). Before this mapping every live
+// record was skipped as missing_title / missing_id.
+describe('datagov-beersheva live CKAN columns', () => {
+  const liveRecord = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+    _id: 1,
+    'שם מכרז':
+      'הודעת פרסום על כוונת העירייה להכריז על תעצומות, כספק יחיד להפעלת תכנית "פסיעות ראשונות", ולהתקשר עימה בחוזה.',
+    'מספר מכרז': "הליך ספק יחיד מס' 93/2026",
+    'תאריך אחרון להגשה': '22/12/2026 12:00:00',
+    'תאריך עדכון': '09/12/2026 00:00:00',
+    'זוכה במכרז': '',
+    'קבצים': '...',
+    'תשלום מקוון': '',
+    URL: 'http://www.beer-sheva.muni.il/City/FreeInfo/Lists/List3/DispForm.aspx?ID=910',
+    ...overrides,
+  });
+
+  it('maps title, id, deadline, published date and official URL', () => {
+    const { tender, skipped } = normalizeRecord(liveRecord(), { datasetUrl: DATASET });
+    expect(skipped).toBeUndefined();
+    expect(tender).toBeDefined();
+    expect(tender!.source_tender_id).toBe("הליך ספק יחיד מס' 93/2026");
+    expect(tender!.title).toBe(
+      'הודעת פרסום על כוונת העירייה להכריז על תעצומות, כספק יחיד להפעלת תכנית "פסיעות ראשונות", ולהתקשר עימה בחוזה.',
+    );
+    // 22/12/2026 12:00:00 Jerusalem (winter, UTC+2) -> 10:00 UTC; seconds dropped
+    expect(tender!.submission_deadline).toBe('2026-12-22T10:00:00.000Z');
+    // no publish-date column: falls back to the last-update date
+    expect(tender!.published_at).toBe('2026-12-09');
+    expect(tender!.official_url).toBe(
+      'http://www.beer-sheva.muni.il/City/FreeInfo/Lists/List3/DispForm.aspx?ID=910',
+    );
+  });
+
+  it('keeps unmapped columns in open_data_fields without duplicating mapped ones', () => {
+    const { tender } = normalizeRecord(liveRecord(), { datasetUrl: DATASET });
+    const extra = tender!.open_data_fields ?? {};
+    expect(extra).toEqual({ 'קבצים': '...' }); // empty values and _id dropped
+    for (const k of ['URL', 'שם מכרז', 'מספר מכרז', 'תאריך אחרון להגשה', 'תאריך עדכון', '_id']) {
+      expect(extra).not.toHaveProperty(k);
+    }
+  });
+
+  it('prefers a real publish date over the last-update fallback', () => {
+    const { tender } = normalizeRecord(liveRecord({ 'תאריך פרסום': '01/12/2026' }), {
+      datasetUrl: DATASET,
+    });
+    expect(tender!.published_at).toBe('2026-12-01');
+  });
+
+  it('still fails closed on an empty tender number', () => {
+    expect(normalizeRecord(liveRecord({ 'מספר מכרז': '' }), { datasetUrl: DATASET })).toEqual({
+      skipped: 'missing_id',
+    });
+    expect(normalizeRecord(liveRecord({ 'מספר מכרז': '   ' }), { datasetUrl: DATASET })).toEqual({
+      skipped: 'missing_id',
+    });
+  });
+});
+
+describe('parseIsraeliDate', () => {
+  it('accepts DD/MM/YYYY HH:mm:ss and drops the seconds', () => {
+    expect(parseIsraeliDate('22/12/2026 12:00:00')).toEqual({
+      kind: 'date', year: 2026, month: 12, day: 22, hour: 12, minute: 0,
+    });
+    expect(parseIsraeliDate('09/12/2026 00:00:00')).toEqual({
+      kind: 'date', year: 2026, month: 12, day: 9, hour: 0, minute: 0,
+    });
+  });
+
+  it('still accepts HH:mm and date-only values', () => {
+    expect(parseIsraeliDate('30/01/2026 12:00')).toMatchObject({ day: 30, hour: 12, minute: 0 });
+    expect(parseIsraeliDate('05/02/2026')).toEqual({
+      kind: 'date', year: 2026, month: 2, day: 5, hour: undefined, minute: undefined,
+    });
+  });
+
+  it('ignores an out-of-range wall time instead of trusting it', () => {
+    expect(parseIsraeliDate('22/12/2026 25:00:00')).toMatchObject({ day: 22, hour: undefined });
   });
 });

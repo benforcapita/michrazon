@@ -68,6 +68,74 @@ describe('POST /api/subscribe', () => {
     expect(fake.subscribers).toHaveLength(0);
   });
 
+  it('re-sends the confirm email to a pending subscriber whose first send failed', async () => {
+    let fail = true;
+    const { d, fake, sent } = deps({
+      sendConfirmEmail: async (to, url) => {
+        if (fail) throw new Error('transient mail error');
+        sent.push({ to, url });
+      },
+    });
+    await expect(
+      handleSubscribe({ method: 'POST', body: { email: 'p@p.com' } }, d),
+    ).rejects.toThrow('transient mail error');
+    expect(fake.subscribers).toHaveLength(1);
+    expect(fake.subscribers[0]!.status).toBe('pending');
+    expect(sent).toHaveLength(0);
+
+    fail = false;
+    const res = await handleSubscribe({ method: 'POST', body: { email: 'p@p.com' } }, d);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ message: 'אם הכתובת קיימת, נשלח מייל אישור.' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('p@p.com');
+    expect(sent[0]!.url).toContain('/confirm?t=');
+    // same row, no extra consent event for a resend
+    expect(fake.subscribers).toHaveLength(1);
+    expect(fake.consents.filter((c) => c.event === 'signup_submitted')).toHaveLength(1);
+
+    // the re-sent token confirms the existing row
+    const t = new URL(sent[0]!.url).searchParams.get('t')!;
+    const ok = await handleConfirm({ method: 'POST', body: { t } }, d);
+    expect(ok.status).toBe(200);
+    expect(fake.subscribers[0]!.status).toBe('active');
+  });
+
+  it('caps confirm re-sends per address but still answers uniformly', async () => {
+    const { d, fake, sent } = deps({
+      rateLimiter: createRateLimiter(100, 60_000),
+      confirmResendLimiter: createRateLimiter(2, 60_000),
+    });
+    await handleSubscribe({ method: 'POST', body: { email: 'r@r.com' } }, d); // initial send
+    const results = [];
+    for (let i = 0; i < 4; i += 1) {
+      results.push(await handleSubscribe({ method: 'POST', body: { email: 'R@r.com' } }, d));
+    }
+    expect(sent).toHaveLength(1 + 2); // initial + 2 allowed re-sends
+    for (const r of results) {
+      expect(r.status).toBe(200);
+      expect(r.body).toEqual({ message: 'אם הכתובת קיימת, נשלח מייל אישור.' });
+    }
+    expect(fake.subscribers).toHaveLength(1);
+  });
+
+  it('never re-sends or reopens active, cancelled, bounced or complained subscribers', async () => {
+    const { d, fake, sent } = deps({ rateLimiter: createRateLimiter(100, 60_000) });
+    const statuses = ['active', 'cancelled', 'bounced', 'complained'] as const;
+    for (const [i, status] of statuses.entries()) {
+      const email = `s${i}@s.com`;
+      fake.subscribers.push({
+        id: `s${i}`, email, email_norm: email, status, plan: 'pilot',
+        pilot_ends_at: null, keywords: [], created_at: '', confirmed_at: null, ended_at: null,
+      });
+      const res = await handleSubscribe({ method: 'POST', body: { email } }, d);
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ message: 'אם הכתובת קיימת, נשלח מייל אישור.' });
+    }
+    expect(sent).toHaveLength(0);
+    expect(fake.subscribers.map((s) => s.status)).toEqual([...statuses]);
+  });
+
   it('never sets cookies in any response (AC-12)', async () => {
     const { d } = deps();
     const res = await handleSubscribe({ method: 'POST', body: { email: 'a@a.com' } }, d);
