@@ -34,7 +34,8 @@ export interface RawListingItem {
   fields: Record<string, string | undefined>;
 }
 
-const stripTags = (s: string): string => s.replace(/<[^>]*>/g, '');
+// Tags become a space so "line<br>break" stays two words.
+const stripTags = (s: string): string => s.replace(/<[^>]*>/g, ' ');
 
 export const cleanText = (s: string | undefined): string | undefined => {
   if (s == null) return undefined;

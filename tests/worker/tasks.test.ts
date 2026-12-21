@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter, SourceRow } from '@michrazon/core';
-import { MrGovListingAdapter } from '@michrazon/adapters';
+import { ApifyError, ApifyGovTendersAdapter, MrGovListingAdapter } from '@michrazon/adapters';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   ChatCompletionsClassifier,
   JevClassifier,
@@ -47,10 +49,16 @@ const GOOD_LLM: LlmProvider = {
   },
 };
 
-const sourceRow = (id: 'datagov_beersheva' | 'mrgov_listing', enabled = true): SourceRow => ({
+type TestSourceId = 'datagov_beersheva' | 'mrgov_listing' | 'apify_gov_tenders';
+const HOSTS: Record<TestSourceId, string> = {
+  datagov_beersheva: 'data.gov.il',
+  mrgov_listing: 'mr.gov.il',
+  apify_gov_tenders: 'api.apify.com',
+};
+const sourceRow = (id: TestSourceId, enabled = true): SourceRow => ({
   id,
   tier: id === 'datagov_beersheva' ? 'green' : 'yellow',
-  host: id === 'datagov_beersheva' ? 'data.gov.il' : 'mr.gov.il',
+  host: HOSTS[id],
   enabled,
   min_interval_s: 10,
   max_requests_per_run: 60,
@@ -63,6 +71,7 @@ function workerDeps(overrides?: Partial<WorkerDeps>) {
   // Both sources enabled by default; kill-switch tests flip them off.
   fake.sources.set('datagov_beersheva', sourceRow('datagov_beersheva'));
   fake.sources.set('mrgov_listing', sourceRow('mrgov_listing'));
+  fake.sources.set('apify_gov_tenders', sourceRow('apify_gov_tenders'));
   const sent: OutboundEmail[] = [];
   const alerts = new MemoryAlertSink();
   const sender = new SuppressionAwareSender({
@@ -183,6 +192,63 @@ describe('mrgov ingest never reports an empty run as success', () => {
     expect(res?.error).toMatch(/0 items/);
     expect(fake.runs.at(-1)?.status).toBe('failed');
     expect(alerts.alerts.some((a) => a.severity === 'critical' && a.subject.includes('mrgov_listing'))).toBe(true);
+  });
+});
+
+describe('apify gov tenders through the ingest pipeline', () => {
+  const ITEMS = JSON.parse(
+    readFileSync(join(__dirname, '../fixtures/apify/gov_tenders_items.synthetic.json'), 'utf8'),
+  ) as unknown[];
+  const at = new Date('2026-12-21T10:00:00Z');
+  const runner = (items: unknown[] | Error) => {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      runSyncGetItems: async () => {
+        calls += 1;
+        if (items instanceof Error) throw items;
+        return items;
+      },
+    };
+  };
+
+  it('is skipped while its sources row is disabled (the seeded default)', async () => {
+    const { deps, fake } = workerDeps({ now: () => at });
+    fake.sources.set('apify_gov_tenders', sourceRow('apify_gov_tenders', false));
+    const r = runner(ITEMS);
+    expect(await runIngest(deps, new ApifyGovTendersAdapter({ runner: r }))).toBeNull();
+    expect(r.calls()).toBe(0);
+  });
+
+  it('upserts open office/central tenders once, idempotent across runs', async () => {
+    const { deps, fake } = workerDeps({ now: () => at });
+    const res = await runIngest(deps, new ApifyGovTendersAdapter({ runner: runner(ITEMS) }));
+    expect(res?.status).toBe('ok');
+    expect(res?.counts).toMatchObject({ inserted: 3, emitted: 3, skipped: 1 });
+    const keys = [...fake.tenders.keys()].sort();
+    expect(keys).toEqual([
+      'apify_gov_tenders|4000700101',
+      'apify_gov_tenders|4000700102',
+      'apify_gov_tenders|4000700103',
+    ]);
+    for (const t of fake.tenders.values()) expect(t.open_data_fields ?? null).toBeNull();
+  });
+
+  it('records a failed run with an alert when Apify returns nothing', async () => {
+    const { deps, alerts } = workerDeps({ now: () => at });
+    const res = await runIngest(deps, new ApifyGovTendersAdapter({ runner: runner([]) }));
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toMatch(/0 records/);
+    expect(alerts.alerts.some((a) => a.severity === 'critical' && a.subject.includes('apify_gov_tenders'))).toBe(true);
+  });
+
+  it('records a failed run when Apify rejects the token', async () => {
+    const { deps, alerts } = workerDeps({ now: () => at });
+    const err = new ApifyError('auth', 'Apify returned HTTP 401', 401);
+    const res = await runIngest(deps, new ApifyGovTendersAdapter({ runner: runner(err) }));
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toBe('Apify returned HTTP 401');
+    expect(alerts.alerts).toHaveLength(1);
   });
 });
 

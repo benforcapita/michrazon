@@ -34,6 +34,9 @@ export const ENV_NAMES = [
   'DATAGOV_DATASET_URL', // dataset page — provenance + official_url fallback
   'MRGOV_LISTING_URL', // listing URL template; '{page}' placeholder or ?page=N
   'MRGOV_PAGE_BASE', // index of the first listing page: 0 or 1 (default 1)
+  'APIFY_TOKEN', // Apify API token (secret; worker only). Unset = Apify source off
+  'APIFY_TENDERS_ACTOR', // default nathanmyers/israel-gov-tenders-api
+  'APIFY_TENDERS_MAX_RESULTS', // records per run, 1-500 (default 50, free-tier cap)
 ] as const;
 
 export type EnvName = (typeof ENV_NAMES)[number];
@@ -74,6 +77,9 @@ export interface AppConfig {
   mrgovListingUrl?: string;
   /** Index of the first mr.gov.il listing page (0 or 1). */
   mrgovPageBase?: 0 | 1;
+  apifyToken?: string;
+  apifyTendersActor?: string;
+  apifyTendersMaxResults?: number;
 }
 
 export class ConfigError extends Error {}
@@ -132,6 +138,16 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   optStr('DATAGOV_RESOURCE_URL', 'datagovResourceUrl');
   optStr('DATAGOV_DATASET_URL', 'datagovDatasetUrl');
   optStr('MRGOV_LISTING_URL', 'mrgovListingUrl');
+  optStr('APIFY_TOKEN', 'apifyToken');
+  optStr('APIFY_TENDERS_ACTOR', 'apifyTendersActor');
+  const apifyMax = opt(env, 'APIFY_TENDERS_MAX_RESULTS');
+  if (apifyMax !== undefined) {
+    const n = Number(apifyMax);
+    if (!Number.isInteger(n) || n < 1 || n > 500) {
+      throw new ConfigError('APIFY_TENDERS_MAX_RESULTS must be an integer in [1,500]');
+    }
+    cfg.apifyTendersMaxResults = n;
+  }
   const budget = opt(env, 'LLM_DAILY_BUDGET');
   if (budget !== undefined) {
     const n = Number(budget);

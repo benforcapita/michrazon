@@ -37,6 +37,12 @@ step is a deliberate action by Ben.
    kill switch: ingest skips any source whose row is false or missing, even
    when its env URL is set. To stop a source, set it back to `false`; the next
    tick fetches nothing from it.
+   The `apify_gov_tenders` source (Apify Actor
+   `nathanmyers/israel-gov-tenders-api`, office + central tenders, active only,
+   no exemptions) is seeded disabled by migration 0004, needs `APIFY_TOKEN`,
+   and is not on the tick schedule yet. Try it locally first with
+   `pnpm dryrun:local` (no network, no email; feed a saved Actor response with
+   `APIFY_FIXTURE=path/to/items.json`).
 6. Smoke (staging DB, sends nothing): `pnpm build:worker`, then from
    `apps/worker` run
    `node --conditions=dist dist/index.js --once --at=<a Sun–Thu 07:10 Asia/Jerusalem instant>`

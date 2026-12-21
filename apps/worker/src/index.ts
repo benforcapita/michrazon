@@ -27,6 +27,9 @@ import { runWorkerCli } from './cli.ts';
 const DEFAULT_SOURCE_LIMITS: Record<SourceId, SourceHttpLimits> = {
   datagov_beersheva: { minIntervalMs: 5_000, maxPerRun: 20 },
   mrgov_listing: { minIntervalMs: 10_000, jitterMs: 3_000, maxPerRun: 60 },
+  // Not used by GuardedHttp: the Apify source calls api.apify.com through
+  // ApifyActorClient (one POST per run). Listed so the record stays total.
+  apify_gov_tenders: { minIntervalMs: 60_000, maxPerRun: 1 },
 };
 
 /**

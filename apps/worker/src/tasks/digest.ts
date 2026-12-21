@@ -13,6 +13,7 @@ const MAX_SEND_ATTEMPTS = 3;
 
 const sourceLabel = (id: string): string =>
   id === 'datagov_beersheva' ? 'data.gov.il (נתונים פתוחים)' : 'mr.gov.il (רישום מכרזים)';
+// apify_gov_tenders records are mr.gov.il notices, so they share its label.
 
 const heDate = (ymd: string): string => ymd.split('-').reverse().join('.');
 

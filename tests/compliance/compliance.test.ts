@@ -114,6 +114,13 @@ describe('source seeds and 2021 dataset (AC-06)', () => {
     expect(seed).not.toMatch(/,true,/);
   });
 
+  it('later migrations seed the Apify source disabled too', () => {
+    const sql = readFileSync(join(ROOT, 'db/migrations/0004_apify_gov_tenders_source.sql'), 'utf8');
+    const seed = sql.slice(sql.indexOf('insert into sources'));
+    expect(seed).toMatch(/'apify_gov_tenders','yellow','api\.apify\.com',false,/);
+    expect(seed).not.toMatch(/,true,/);
+  });
+
   it('no reference to the 2021 tenders report dataset', () => {
     for (const f of sourceFiles().filter((f) => !f.includes('scripts/ci/') && !f.includes('compliance.test.ts'))) {
       const text = readFileSync(f, 'utf8');

@@ -1,6 +1,6 @@
 // Shared contracts (LLD §4, §8.1). Implementations live in the owning packages.
 
-export type SourceId = 'datagov_beersheva' | 'mrgov_listing';
+export type SourceId = 'datagov_beersheva' | 'mrgov_listing' | 'apify_gov_tenders';
 export type SourceTier = 'green' | 'yellow';
 
 export interface NormalizedTender {

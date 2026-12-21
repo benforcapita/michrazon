@@ -3,7 +3,11 @@ import { jerusalemDate } from '@michrazon/core';
 import type { RunResult } from '@michrazon/ops';
 import type { WorkerDeps } from '../deps.ts';
 
-const TIER_BY_SOURCE = { datagov_beersheva: 'green', mrgov_listing: 'yellow' } as const;
+const TIER_BY_SOURCE = {
+  datagov_beersheva: 'green',
+  mrgov_listing: 'yellow',
+  apify_gov_tenders: 'yellow',
+} as const;
 const BATCH = 50;
 
 export async function runClassify(deps: WorkerDeps): Promise<RunResult | null> {
