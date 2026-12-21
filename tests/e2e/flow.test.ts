@@ -107,6 +107,8 @@ const TENDER: NormalizedTender = {
 beforeAll(async () => {
   t = await startTestDb();
   db = t.db;
+  // Migrations seed every source disabled; ingest honors that kill switch.
+  await t.pool.query("update sources set enabled = true where id = 'datagov_beersheva'");
 }, 120_000);
 
 afterAll(async () => {

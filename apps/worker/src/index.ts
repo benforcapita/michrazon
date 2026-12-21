@@ -125,6 +125,7 @@ export function buildWorkerDeps(env: Record<string, string | undefined>): {
       ...(cfg.mrgovListingUrl
         ? {
             mrgov_listing: new MrGovListingAdapter({
+              firstPage: cfg.mrgovPageBase ?? 1,
               listingPageUrl: (p) =>
                 cfg.mrgovListingUrl!.includes('{page}')
                   ? cfg.mrgovListingUrl!.replace('{page}', String(p))

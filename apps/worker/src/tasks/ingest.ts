@@ -4,7 +4,20 @@ import type { SourceAdapter } from '@michrazon/core';
 import type { WorkerDeps } from '../deps.ts';
 import type { RunResult } from '@michrazon/ops';
 
+/**
+ * Ingest one source. The DB `sources.enabled` flag is the kill switch: a
+ * source whose row is missing or disabled is never fetched, whatever the env
+ * says (fails closed). A skipped source records no pipeline run.
+ */
 export async function runIngest(deps: WorkerDeps, adapter: SourceAdapter): Promise<RunResult | null> {
+  const source = await deps.db.getSource(adapter.id);
+  if (!source?.enabled) {
+    deps.log.info('ingest skipped: source disabled in DB', {
+      sourceId: adapter.id,
+      reason: source ? 'sources.enabled = false' : 'no sources row',
+    });
+    return null;
+  }
   return deps.recorder.runOnce('ingest', adapter.id, async () => {
     const counts: Record<string, number> = {
       inserted: 0, updated: 0, unchanged: 0, emitted: 0, skipped: 0,

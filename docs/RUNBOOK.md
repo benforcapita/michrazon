@@ -33,7 +33,10 @@ step is a deliberate action by Ben.
    Run the domain tracking check (`checkDomainTracking` /
    `assertTrackingOff`) — deploy fails closed if tracking is on.
 5. Enable a source deliberately: `update sources set enabled = true where id =
-   'datagov_beersheva'` — staging first per LLD §17.
+   'datagov_beersheva'` — staging first per LLD §17. `sources.enabled` is the
+   kill switch: ingest skips any source whose row is false or missing, even
+   when its env URL is set. To stop a source, set it back to `false`; the next
+   tick fetches nothing from it.
 6. Smoke (staging DB, sends nothing): `pnpm build:worker`, then from
    `apps/worker` run
    `node --conditions=dist dist/index.js --once --at=<a Sun–Thu 07:10 Asia/Jerusalem instant>`

@@ -33,6 +33,7 @@ export const ENV_NAMES = [
   'DATAGOV_RESOURCE_URL', // direct single-file resource URL (preferred)
   'DATAGOV_DATASET_URL', // dataset page — provenance + official_url fallback
   'MRGOV_LISTING_URL', // listing URL template; '{page}' placeholder or ?page=N
+  'MRGOV_PAGE_BASE', // index of the first listing page: 0 or 1 (default 1)
 ] as const;
 
 export type EnvName = (typeof ENV_NAMES)[number];
@@ -71,6 +72,8 @@ export interface AppConfig {
   datagovResourceUrl?: string;
   datagovDatasetUrl?: string;
   mrgovListingUrl?: string;
+  /** Index of the first mr.gov.il listing page (0 or 1). */
+  mrgovPageBase?: 0 | 1;
 }
 
 export class ConfigError extends Error {}
@@ -142,6 +145,11 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
       throw new ConfigError('JEV_MIN_CONFIDENCE must be a number in [0,1]');
     }
     cfg.jevMinConfidence = n;
+  }
+  const pageBase = opt(env, 'MRGOV_PAGE_BASE');
+  if (pageBase !== undefined) {
+    if (pageBase !== '0' && pageBase !== '1') throw new ConfigError('MRGOV_PAGE_BASE must be 0 or 1');
+    cfg.mrgovPageBase = pageBase === '0' ? 0 : 1;
   }
   const jevTimeout = opt(env, 'JEV_TIMEOUT_MS');
   if (jevTimeout !== undefined) {

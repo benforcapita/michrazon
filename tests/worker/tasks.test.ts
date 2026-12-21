@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter } from '@michrazon/core';
+import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter, SourceRow } from '@michrazon/core';
+import { MrGovListingAdapter } from '@michrazon/adapters';
 import {
   ChatCompletionsClassifier,
   JevClassifier,
@@ -15,7 +16,7 @@ import { runDigestBuild, runDigestSend } from '../../apps/worker/src/tasks/diges
 import { runHousekeeping } from '../../apps/worker/src/tasks/housekeeping';
 import { runTick } from '../../apps/worker/src/tick';
 import { makeFakeDb } from '../helpers/fakeDb';
-import { silentLogger } from '../helpers/mockHttp';
+import { makeMockHttp, silentLogger } from '../helpers/mockHttp';
 
 const NOW = new Date('2026-01-18T05:10:00Z'); // Sun 05:10 UTC = 07:10 JLM? (winter +2 => 07:10)
 
@@ -46,8 +47,22 @@ const GOOD_LLM: LlmProvider = {
   },
 };
 
+const sourceRow = (id: 'datagov_beersheva' | 'mrgov_listing', enabled = true): SourceRow => ({
+  id,
+  tier: id === 'datagov_beersheva' ? 'green' : 'yellow',
+  host: id === 'datagov_beersheva' ? 'data.gov.il' : 'mr.gov.il',
+  enabled,
+  min_interval_s: 10,
+  max_requests_per_run: 60,
+  attribution_text: 'attribution',
+  notes: null,
+});
+
 function workerDeps(overrides?: Partial<WorkerDeps>) {
   const fake = makeFakeDb({ now: () => NOW });
+  // Both sources enabled by default; kill-switch tests flip them off.
+  fake.sources.set('datagov_beersheva', sourceRow('datagov_beersheva'));
+  fake.sources.set('mrgov_listing', sourceRow('mrgov_listing'));
   const sent: OutboundEmail[] = [];
   const alerts = new MemoryAlertSink();
   const sender = new SuppressionAwareSender({
@@ -96,6 +111,78 @@ describe('ingest task', () => {
     const again = await runIngest(deps, adapter);
     expect(again).toBeNull();
     expect(fake.tenders.size).toBe(1);
+  });
+});
+
+describe('ingest kill switch (sources.enabled)', () => {
+  const spyAdapter = (id: 'datagov_beersheva' | 'mrgov_listing') => {
+    const a = adapterWith([{ ...TENDER, source_id: id }], id);
+    let calls = 0;
+    const inner = a.fetchSince.bind(a);
+    a.fetchSince = (ctx, since) => {
+      calls += 1;
+      return inner(ctx, since);
+    };
+    return { adapter: a, calls: () => calls };
+  };
+
+  it('does not fetch a source whose sources.enabled is false', async () => {
+    const { deps, fake, alerts } = workerDeps();
+    fake.sources.set('mrgov_listing', sourceRow('mrgov_listing', false));
+    const { adapter, calls } = spyAdapter('mrgov_listing');
+    const res = await runIngest(deps, adapter);
+    expect(res).toBeNull();
+    expect(calls()).toBe(0);
+    expect(fake.tenders.size).toBe(0);
+    expect(fake.runs).toHaveLength(0); // no pipeline_runs row, no alert
+    expect(alerts.alerts).toHaveLength(0);
+  });
+
+  it('fails closed when the source has no sources row', async () => {
+    const { deps, fake } = workerDeps();
+    fake.sources.delete('mrgov_listing');
+    const { adapter, calls } = spyAdapter('mrgov_listing');
+    expect(await runIngest(deps, adapter)).toBeNull();
+    expect(calls()).toBe(0);
+  });
+
+  it('runs the source again once it is re-enabled', async () => {
+    const { deps, fake } = workerDeps();
+    fake.sources.set('mrgov_listing', sourceRow('mrgov_listing', false));
+    const { adapter, calls } = spyAdapter('mrgov_listing');
+    expect(await runIngest(deps, adapter)).toBeNull();
+    fake.sources.set('mrgov_listing', sourceRow('mrgov_listing', true));
+    expect((await runIngest(deps, adapter))?.status).toBe('ok');
+    expect(calls()).toBe(1);
+  });
+
+  it('a disabled source in the tick is skipped while other tasks still run', async () => {
+    const { deps, fake } = workerDeps();
+    fake.sources.set('datagov_beersheva', sourceRow('datagov_beersheva', false));
+    const { adapter, calls } = spyAdapter('datagov_beersheva');
+    deps.adapters['datagov_beersheva'] = adapter;
+    // 2026-01-18 03:00 UTC = 05:00 JLM -> ingest window
+    await runTick(deps, new MemoryAlertSink(), new Date('2026-01-18T03:00:00Z'));
+    expect(calls()).toBe(0);
+    expect(fake.tenders.size).toBe(0);
+  });
+});
+
+describe('mrgov ingest never reports an empty run as success', () => {
+  const ROBOTS = 'https://mr.gov.il/robots.txt';
+  const page = (p: number) => `https://mr.gov.il/ilgstorefront/he/search/?page=${p}`;
+
+  it('records a failed run and raises an alert when page 1 parses to 0 items', async () => {
+    const { http } = makeMockHttp({
+      [ROBOTS]: { body: '<html>home</html>' },
+      [page(1)]: { body: '<html><body><div>no tenders here</div></body></html>' },
+    });
+    const { deps, fake, alerts } = workerDeps({ http });
+    const res = await runIngest(deps, new MrGovListingAdapter({ listingPageUrl: page }));
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toMatch(/0 items/);
+    expect(fake.runs.at(-1)?.status).toBe('failed');
+    expect(alerts.alerts.some((a) => a.severity === 'critical' && a.subject.includes('mrgov_listing'))).toBe(true);
   });
 });
 

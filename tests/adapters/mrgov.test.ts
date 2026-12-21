@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DisabledSourceError,
+  disallowedPaths,
   FORBIDDEN_MRGOV_KEYS,
   MrGovFacts,
   MrGovListingAdapter,
@@ -16,6 +17,12 @@ const pageUrl = (p: number) => `https://mr.gov.il/ilgstorefront/he/tenders?page=
 
 const adapter = (extra?: ConstructorParameters<typeof MrGovListingAdapter>[0]) =>
   new MrGovListingAdapter({ listingPageUrl: pageUrl, ...extra });
+
+async function collect(a: MrGovListingAdapter, http: Parameters<typeof makeCtx>[0]) {
+  const out = [];
+  for await (const t of a.fetchSince(makeCtx(http), new Date(0))) out.push(t);
+  return out;
+}
 
 describe('mrgov-listing adapter (facts-only)', () => {
   it('emits only MrGovFacts fields and skips document/invalid items', async () => {
@@ -58,14 +65,60 @@ describe('mrgov-listing adapter (facts-only)', () => {
     expect(requested).toEqual([ROBOTS_URL, pageUrl(1)]); // page 2 never fetched
   });
 
-  it('halts the run when a real robots.txt disallows the listing path', async () => {
+  it('fails the run when a real robots.txt disallows the listing path', async () => {
     const { http, requested } = makeMockHttp({
       [ROBOTS_URL]: { body: 'User-agent: *\nDisallow: /ilgstorefront/\n' },
     });
-    const out = [];
-    for await (const t of adapter().fetchSince(makeCtx(http), new Date(0))) out.push(t);
-    expect(out).toHaveLength(0);
+    await expect(collect(adapter(), http)).rejects.toMatchObject({
+      name: 'MrGovIngestError',
+      reason: 'robots_disallow',
+    });
     expect(requested).toEqual([ROBOTS_URL]); // no listing requests
+  });
+
+  it('fails closed when robots.txt cannot be fetched at all', async () => {
+    // unmocked URL -> the mock http throws, like a network/DNS failure
+    const { http, requested } = makeMockHttp({});
+    await expect(collect(adapter(), http)).rejects.toMatchObject({ reason: 'robots_unreachable' });
+    expect(requested).toEqual([ROBOTS_URL]);
+  });
+
+  it('honors a MichrazonBot robots group over the * group', async () => {
+    const robots = [
+      'User-agent: *',
+      'Disallow:',
+      '',
+      'User-agent: MichrazonBot # us',
+      'Disallow: /ilgstorefront/',
+    ].join('\r\n');
+    const { http, requested } = makeMockHttp({ [ROBOTS_URL]: { body: robots } });
+    await expect(collect(adapter(), http)).rejects.toMatchObject({ reason: 'robots_disallow' });
+    expect(requested).toEqual([ROBOTS_URL]);
+    expect(disallowedPaths(robots)).toEqual(['/ilgstorefront/']);
+    expect(disallowedPaths(robots, 'otherbot')).toEqual([]);
+  });
+
+  it('fails the run when the first listing page parses to zero items', async () => {
+    const { http, requested } = makeMockHttp({
+      [ROBOTS_URL]: { body: '<html></html>' },
+      [pageUrl(1)]: { body: '<html><body><div class="result-container">x</div></body></html>' },
+    });
+    await expect(collect(adapter(), http)).rejects.toMatchObject({
+      name: 'MrGovIngestError',
+      reason: 'empty_first_page',
+    });
+    expect(requested).toEqual([ROBOTS_URL, pageUrl(1)]); // stops, no page 2
+  });
+
+  it('starts at the configured first page index (0-based paging)', async () => {
+    const { http, requested } = makeMockHttp({
+      [ROBOTS_URL]: { body: '<html></html>' },
+      [pageUrl(0)]: { body: LISTING_HTML },
+      [pageUrl(1)]: { body: '<html><body></body></html>' },
+    });
+    const out = await collect(adapter({ listingPageUrl: pageUrl, firstPage: 0 }), http);
+    expect(out).toHaveLength(2);
+    expect(requested).toEqual([ROBOTS_URL, pageUrl(0), pageUrl(1)]);
   });
 
   it('proceeds when robots.txt redirects away (absent)', async () => {
