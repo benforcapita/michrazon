@@ -118,6 +118,61 @@ describe('Db port — tenders, classifications, digests', () => {
     expect((await db.listDeliveries(digest.id, 'sent'))[0]!.resend_message_id).toBe('m1');
     expect(await db.lastSentDigestDate()).toBe('2026-11-24');
   });
+
+  it('listUnclassified + listDigestEligible exclude expired tenders (asOf)', async () => {
+    const asOf = new Date('2026-06-15T09:00:00.000Z');
+    const mk = (id: string, deadline: string | undefined, publishedAt?: string) =>
+      db.upsertTender({
+        source_id: 'datagov_beersheva',
+        source_tender_id: id,
+        title: `Tender ${id}`,
+        official_url: `https://data.gov.il/dataset/x/${id}`,
+        content_hash: `h-${id}`,
+        ...(deadline ? { submission_deadline: deadline } : {}),
+        ...(publishedAt ? { published_at: publishedAt } : {}),
+      });
+    const expired = (await mk('BS-EXP', '2026-06-09T09:00:00.000Z', '2026-05-01')).tender;
+    const open = (await mk('BS-OPEN', '2026-07-01T09:00:00.000Z', '2026-06-01')).tender;
+    const soon = (await mk('BS-SOON', '2026-06-20T09:00:00.000Z', '2026-06-02')).tender;
+    const undated = (await mk('BS-NODATE', undefined, '2026-06-03')).tender;
+
+    const ids = (await db.listUnclassified(100, asOf)).map((t) => t.id);
+    expect(ids).not.toContain(expired.id);
+    expect(ids).toContain(open.id);
+    expect(ids).toContain(undated.id);
+    // soonest deadline first; undated after every dated open tender
+    expect(ids.indexOf(soon.id)).toBeLessThan(ids.indexOf(open.id));
+    expect(ids.indexOf(open.id)).toBeLessThan(ids.indexOf(undated.id));
+
+    for (const t of [expired, open, undated]) {
+      await db.insertClassification({
+        tender_id: t.id,
+        input_hash: t.content_hash,
+        model_id: 'test-model',
+        prompt_version: 'v1',
+        is_relevant: true,
+        confidence: 0.9,
+        category: 'software_dev',
+        summary_he: null,
+        facts_used: ['title'],
+        uncertain: false,
+        status: 'ok',
+        input_tokens: 0,
+        output_tokens: 0,
+      });
+    }
+    const eligible = (
+      await db.listDigestEligible([expired.id, open.id, undated.id], 0.8, asOf)
+    ).map((e) => e.tender.id);
+    expect(eligible).not.toContain(expired.id);
+    expect(eligible).toContain(open.id);
+    expect(eligible).toContain(undated.id);
+    // before the deadline passed, the same tender was still eligible
+    const earlier = new Date('2026-06-01T00:00:00.000Z');
+    expect(
+      (await db.listDigestEligible([expired.id], 0.8, earlier)).map((e) => e.tender.id),
+    ).toEqual([expired.id]);
+  });
 });
 
 describe('Db port — runs, locks, settings, transactions, health', () => {

@@ -18,7 +18,7 @@ export const ENV_NAMES = [
   'LLM_API_KEY',
   'LLM_DAILY_BUDGET', // hard daily token/spend cap
   'TYPESAFE_API_KEY', // jev provider key (secret; worker only)
-  'TYPESAFE_MODEL', // optional jev model override; unset = service default
+  'TYPESAFE_MODEL', // optional jev model override; defaults to 'jev-latest'
   'JEV_MIN_CONFIDENCE', // digest gate for the jev path (default 0.55)
   'JEV_TIMEOUT_MS', // bound on each TypeSafe call (default 15000)
   'SUMMARIES_ENABLED', // 'true'|'false'; pilot digests have no LLM summaries

@@ -238,3 +238,78 @@ describe('tick dispatch', () => {
     expect(at0600).toEqual(['classify']);
   });
 });
+
+describe('expired tenders (first live Beersheva run)', () => {
+  const EXPIRED: NormalizedTender = {
+    ...TENDER,
+    source_tender_id: 'T-old',
+    title: 'פיתוח מערכת ישנה',
+    submission_deadline: '2026-01-10T10:00:00.000Z', // before NOW
+  };
+  const OPEN: NormalizedTender = {
+    ...TENDER,
+    source_tender_id: 'T-open',
+    title: 'פיתוח מערכת פתוחה',
+    submission_deadline: '2026-01-30T10:00:00.000Z', // after NOW
+  };
+  const UNDATED: NormalizedTender = { ...TENDER, source_tender_id: 'T-undated', title: 'פיתוח אתר' };
+
+  const idOf = (fake: ReturnType<typeof makeFakeDb>, sourceTenderId: string) =>
+    fake.tenders.get(`datagov_beersheva|${sourceTenderId}`)!.id;
+
+  it('listUnclassified skips expired tenders and puts open ones first', async () => {
+    const { deps, fake } = workerDeps();
+    await runIngest(deps, adapterWith([EXPIRED, UNDATED, OPEN]));
+    const ids = (await fake.db.listUnclassified(10, NOW)).map((t) => t.source_tender_id);
+    expect(ids).toEqual(['T-open', 'T-undated']);
+    // the deadline boundary is inclusive
+    const atDeadline = new Date('2026-01-10T10:00:00.000Z');
+    expect((await fake.db.listUnclassified(10, atDeadline)).map((t) => t.source_tender_id)).toContain(
+      'T-old',
+    );
+  });
+
+  it('classify never spends the batch on expired tenders', async () => {
+    const { deps, fake } = workerDeps();
+    await runIngest(deps, adapterWith([EXPIRED, UNDATED, OPEN]));
+    await runClassify(deps);
+    const classified = fake.classifications.map((c) => c.tender_id);
+    expect(classified).toContain(idOf(fake, 'T-open'));
+    expect(classified).toContain(idOf(fake, 'T-undated'));
+    expect(classified).not.toContain(idOf(fake, 'T-old'));
+  });
+
+  it('listDigestEligible and the digest build exclude expired tenders', async () => {
+    const { deps, fake } = workerDeps();
+    await runIngest(deps, adapterWith([EXPIRED, UNDATED, OPEN]));
+    // classify every tender as relevant, the expired one included
+    for (const t of fake.tenders.values()) {
+      await fake.db.insertClassification({
+        tender_id: t.id,
+        input_hash: t.content_hash,
+        model_id: 'mock',
+        prompt_version: 'v1',
+        is_relevant: true,
+        confidence: 0.95,
+        category: 'software_dev',
+        summary_he: null,
+        facts_used: ['title'],
+        uncertain: false,
+        status: 'ok',
+        input_tokens: 0,
+        output_tokens: 0,
+      });
+    }
+    const all = [...fake.tenders.values()].map((t) => t.id);
+    const eligible = (await fake.db.listDigestEligible(all, 0.8, NOW)).map(
+      (e) => e.tender.source_tender_id,
+    );
+    expect(eligible.sort()).toEqual(['T-open', 'T-undated']);
+
+    const build = await runDigestBuild(deps);
+    expect(build?.counts['items']).toBe(2);
+    const digest = await fake.db.getDigestByDate('2026-01-18');
+    const items = await fake.db.getDigestItems(digest!.id);
+    expect(items.map((i) => i.tender_id)).not.toContain(idOf(fake, 'T-old'));
+  });
+});

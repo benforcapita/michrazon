@@ -38,6 +38,9 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
   const id = (p: string) => `${p}-${++seq}`;
   const now = () => opts?.now?.() ?? new Date();
   const nowIso = () => now().toISOString();
+  /** Mirrors the SQL filter: undated or deadline >= asOf. */
+  const isOpen = (t: TenderRow, asOf: Date) =>
+    !t.submission_deadline || new Date(t.submission_deadline).getTime() >= asOf.getTime();
 
   const db: Db = {
     async withTransaction(fn) {
@@ -203,12 +206,24 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
     async listTendersFirstSeenSince(since) {
       return [...tenders.values()].filter((t) => new Date(t.first_seen_at) >= since);
     },
-    async listUnclassified(limit) {
+    async listUnclassified(limit, asOf = now()) {
       const classifiedHashes = new Set(
         classifications.map((c) => `${c.tender_id}|${c.input_hash}`),
       );
+      const time = (v: string | null | undefined) => (v ? new Date(v).getTime() : null);
       return [...tenders.values()]
         .filter((t) => ![...classifiedHashes].some((k) => k.startsWith(`${t.id}|`)))
+        .filter((t) => isOpen(t, asOf))
+        .sort((a, b) => {
+          // soonest deadline first (undated last), then newest published
+          const da = time(a.submission_deadline);
+          const dbl = time(b.submission_deadline);
+          if (da !== dbl) return da === null ? 1 : dbl === null ? -1 : da - dbl;
+          const pa = time(a.published_at);
+          const pb = time(b.published_at);
+          if (pa !== pb) return pa === null ? 1 : pb === null ? -1 : pb - pa;
+          return 0;
+        })
         .slice(0, limit);
     },
     async countNewTendersSince(sourceId, since) {
@@ -223,7 +238,7 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
       classifications.push(c);
       return c;
     },
-    async listDigestEligible(tenderIds, threshold) {
+    async listDigestEligible(tenderIds, threshold, asOf = now()) {
       const out = [];
       for (const tid of tenderIds) {
         const tender = tenders.get([...tenders.values()].find((t) => t.id === tid)
@@ -232,7 +247,14 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
         const cls = [...classifications]
           .reverse()
           .find((c) => c.tender_id === tid && c.status === 'ok');
-        if (tender && cls && cls.is_relevant && cls.confidence >= threshold && !cls.uncertain) {
+        if (
+          tender &&
+          isOpen(tender, asOf) &&
+          cls &&
+          cls.is_relevant &&
+          cls.confidence >= threshold &&
+          !cls.uncertain
+        ) {
           out.push({ tender, classification: cls });
         }
       }

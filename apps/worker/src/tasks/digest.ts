@@ -19,15 +19,18 @@ const heDate = (ymd: string): string => ymd.split('-').reverse().join('.');
 /** Build today's digest from tenders first seen since the last sent digest. */
 export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null> {
   return deps.recorder.runOnce('digest', null, async (): Promise<RunResult> => {
-    const today = jerusalemDate(deps.now());
+    const at = deps.now();
+    const today = jerusalemDate(at);
     if (await deps.db.getDigestByDate(today)) {
       return { status: 'ok', counts: { items: 0, already_built: 1 } };
     }
     const since = (await deps.db.lastSentDigestDate()) ?? '1970-01-01';
     const tenders = await deps.db.listTendersFirstSeenSince(new Date(`${since}T00:00:00Z`));
+    // Expired tenders (submission_deadline < at) never enter a digest.
     const eligible = await deps.db.listDigestEligible(
       tenders.map((t) => t.id),
       deps.relevanceThreshold,
+      at,
     );
 
     const digest = await deps.db.createDigest(today);
@@ -52,7 +55,8 @@ async function sendDeliveries(
   deps: WorkerDeps,
   statuses: { queuedOnly?: boolean; failedRetry?: boolean },
 ): Promise<RunResult> {
-  const today = jerusalemDate(deps.now());
+  const at = deps.now();
+  const today = jerusalemDate(at);
   const digest = await deps.db.getDigestByDate(today);
   if (!digest) return { status: 'ok', counts: { sent: 0, no_digest: 1 } };
 
@@ -60,6 +64,7 @@ async function sendDeliveries(
   const eligible = await deps.db.listDigestEligible(
     items.map((i) => i.tender_id),
     deps.relevanceThreshold,
+    at,
   );
   const views: DigestItemView[] = eligible.map((e) => ({
     title: e.tender.title,
