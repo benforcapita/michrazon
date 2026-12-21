@@ -15,10 +15,11 @@ afterAll(async () => {
 });
 
 describe('schema constraints', () => {
-  it('seeds only the two allowed sources, both disabled', async () => {
+  it('seeds only the allowed sources, all disabled', async () => {
     const r = await pool.query('select id, tier, enabled from sources order by id');
-    expect(r.rows.map((x) => x.id)).toEqual(['datagov_beersheva', 'mrgov_listing']);
+    expect(r.rows.map((x) => x.id)).toEqual(['apify_gov_tenders', 'datagov_beersheva', 'mrgov_listing']);
     expect(r.rows.every((x) => x.enabled === false)).toBe(true);
+    expect(r.rows.find((x) => x.id === 'apify_gov_tenders')?.tier).toBe('yellow');
   });
 
   it('AC-01 (DB side): rejects red hosts in sources', async () => {
