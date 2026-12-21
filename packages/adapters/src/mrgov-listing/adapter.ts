@@ -96,6 +96,10 @@ export class MrGovListingAdapter implements SourceAdapter {
       }
       for (const raw of items) {
         const outcome = normalizeListingItem(raw, res.url);
+        if (outcome.excluded) {
+          ctx.log.info('mrgov item excluded', { reason: outcome.excluded });
+          continue;
+        }
         if (!outcome.item) {
           this.counts.skipped += 1;
           ctx.log.warn('mrgov item skipped', { reason: outcome.skipped });

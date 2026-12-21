@@ -4,6 +4,8 @@ import {
   changedFields,
   contentHash,
   isDeadlineOnlyChange,
+  canonicalOfficialUrl,
+  dedupeAcrossSources,
   preferGreen,
   secondaryDedupKey,
   tenderContentHash,
@@ -68,5 +70,52 @@ describe('secondary dedup + change classification', () => {
     expect(changedFields(prev, same)).toEqual([]);
     expect(isDeadlineOnlyChange(prev, deadlineOnly)).toBe(true);
     expect(isDeadlineOnlyChange(prev, titleChange)).toBe(false);
+  });
+});
+
+describe('dedupeAcrossSources', () => {
+  const t = (source_id: string, id: string, extra: Record<string, string | null> = {}) => ({
+    source_id,
+    id,
+    title: 'פיתוח מערכת מידע',
+    publisher: 'משרד הכלכלה',
+    published_at: null as string | null,
+    official_url: `https://mr.gov.il/ilgstorefront/he/p/${id}`,
+    ...extra,
+  });
+
+  it('keeps one item per official URL, preferring mrgov_listing over apify', () => {
+    const apify = t('apify_gov_tenders', '400');
+    const mr = t('mrgov_listing', '400', { official_url: 'https://MR.gov.il/ilgstorefront/he/p/400/#x' });
+    const other = t('apify_gov_tenders', '401');
+    const { kept, dropped } = dedupeAcrossSources([apify, other, mr]);
+    expect(kept.map((k) => `${k.source_id}:${k.id}`)).toEqual(['mrgov_listing:400', 'apify_gov_tenders:401']);
+    expect(dropped).toEqual([apify]);
+  });
+
+  it('matches on title+publisher+published when the URLs differ', () => {
+    const mr = t('mrgov_listing', 'a', { published_at: '2026-12-10', official_url: 'https://mr.gov.il/x/a' });
+    const apify = t('apify_gov_tenders', 'b', { published_at: '2026-12-10', title: ' פיתוח  מערכת מידע ' });
+    const { kept } = dedupeAcrossSources([mr, apify]);
+    expect(kept).toEqual([mr]);
+  });
+
+  it('never merges two items from the same source, and needs a date for the facts match', () => {
+    const a = t('apify_gov_tenders', '1');
+    const b = t('apify_gov_tenders', '2');
+    expect(dedupeAcrossSources([a, b]).kept).toHaveLength(2);
+    const mrNoDate = t('mrgov_listing', 'z', { official_url: 'https://mr.gov.il/x/z' });
+    expect(dedupeAcrossSources([a, mrNoDate]).kept).toHaveLength(2);
+  });
+
+  it('prefers the green data.gov.il row over both yellow sources', () => {
+    const green = t('datagov_beersheva', 'g', { official_url: 'https://mr.gov.il/ilgstorefront/he/p/9' });
+    const apify = t('apify_gov_tenders', '9');
+    expect(dedupeAcrossSources([apify, green]).kept).toEqual([green]);
+  });
+
+  it('canonicalOfficialUrl lowercases the host and drops fragments and trailing slashes', () => {
+    expect(canonicalOfficialUrl('https://MR.gov.il/a/b/#top')).toBe('https://mr.gov.il/a/b');
+    expect(canonicalOfficialUrl('https://mr.gov.il/a?x=1')).toBe('https://mr.gov.il/a?x=1');
   });
 });

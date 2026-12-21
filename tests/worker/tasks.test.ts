@@ -252,6 +252,33 @@ describe('apify gov tenders through the ingest pipeline', () => {
   });
 });
 
+describe('digest build: cross-source dedup', () => {
+  it('puts one item in the digest when mr.gov.il and Apify carry the same tender', async () => {
+    const at = new Date('2026-12-21T05:10:00Z'); // Mon 07:10 Jerusalem
+    const { deps, fake } = workerDeps({ now: () => at });
+    const url = 'https://mr.gov.il/ilgstorefront/he/p/4000700101';
+    const base = { title: 'פיתוח מערכת מידע', publisher: 'משרד הכלכלה', official_url: url };
+    await runIngest(
+      deps,
+      adapterWith([{ ...base, source_id: 'mrgov_listing', source_tender_id: '12-2026' }], 'mrgov_listing'),
+    );
+    await runIngest(deps, {
+      ...adapterWith([{ ...base, source_id: 'apify_gov_tenders', source_tender_id: '4000700101' }]),
+      id: 'apify_gov_tenders',
+      tier: 'yellow',
+    });
+    expect(fake.tenders.size).toBe(2);
+    await runClassify(deps);
+    const res = await runDigestBuild(deps);
+    expect(res?.counts).toMatchObject({ items: 1, cross_source_duplicates: 1 });
+    const digest = [...fake.digests.values()][0]!;
+    const items = await fake.db.getDigestItems(digest.id);
+    expect(items).toHaveLength(1);
+    const kept = [...fake.tenders.values()].find((t) => t.id === items[0]!.tender_id)!;
+    expect(kept.source_id).toBe('mrgov_listing');
+  });
+});
+
 describe('classify task', () => {
   it('classifies unclassified tenders and enforces the daily budget (AC-25)', async () => {
     const { deps, fake, alerts } = workerDeps({ llmDailyBudgetTokens: 15 });

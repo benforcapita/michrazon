@@ -1,4 +1,4 @@
-import { createToken, jerusalemDate, type SourceId } from '@michrazon/core';
+import { createToken, dedupeAcrossSources, jerusalemDate, type SourceId } from '@michrazon/core';
 import {
   digestHeaders,
   digestSubject,
@@ -28,11 +28,17 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
     const since = (await deps.db.lastSentDigestDate()) ?? '1970-01-01';
     const tenders = await deps.db.listTendersFirstSeenSince(new Date(`${since}T00:00:00Z`));
     // Expired tenders (submission_deadline < at) never enter a digest.
-    const eligible = await deps.db.listDigestEligible(
+    const candidates = await deps.db.listDigestEligible(
       tenders.map((t) => t.id),
       deps.relevanceThreshold,
       at,
     );
+    // The same tender can arrive from mr.gov.il and from the Apify relay (or
+    // data.gov.il): keep one item per tender, from the preferred source.
+    const { kept, dropped } = dedupeAcrossSources(
+      candidates.map((e) => ({ ...e.tender, entry: e })),
+    );
+    const eligible = kept.map((k) => k.entry);
 
     const digest = await deps.db.createDigest(today);
     await deps.db.replaceDigestItems(
@@ -48,7 +54,7 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
       await deps.db.queueDelivery(digest.id, sub.id);
       queued += 1;
     }
-    return { status: 'ok', counts: { items: eligible.length, queued } };
+    return { status: 'ok', counts: { items: eligible.length, queued, cross_source_duplicates: dropped.length } };
   }, 'build');
 }
 

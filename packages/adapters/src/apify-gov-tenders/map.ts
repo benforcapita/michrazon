@@ -1,6 +1,7 @@
 import { isDocumentLike, jerusalemWallToUtc } from '@michrazon/core';
 import { isoDate, parseIsraeliDate } from '../datagov-beersheva/parse.ts';
 import { cleanText } from '../mrgov-listing/parse.ts';
+import { namesRedMunicipality } from '../redPublisher.ts';
 import type { ApifyGovTenderFactsT } from './schema.ts';
 
 // Map one Apify dataset record to listing facts. Field names come from the
@@ -13,8 +14,6 @@ import type { ApifyGovTenderFactsT } from './schema.ts';
 const PUBLISHED_KEYS = ['publishDate', 'publishedAt', 'publicationDate', 'startDate'] as const;
 const DEADLINE_KEYS = ['claimDate', 'endDate', 'submissionDeadline', 'lastDate'] as const;
 
-/** Tel Aviv-Yafo and Jerusalem municipalities are out of scope (README). */
-const EXCLUDED_PUBLISHER_RE = /עיריית\s+(תל[\s-]?אביב|ירושלים)/;
 
 export type ApifySkip = 'not_object' | 'missing_id' | 'missing_title' | 'bad_url' | 'bad_dates';
 export type ApifyExclusion = 'exemption' | 'expired' | 'excluded_publisher' | 'duplicate';
@@ -116,7 +115,8 @@ export function normalizeApifyRecord(raw: unknown, now: Date): ApifyOutcome {
   if (!url) return { skipped: 'bad_url' };
 
   const publisher = str(rec['publisher']);
-  if (publisher && EXCLUDED_PUBLISHER_RE.test(publisher)) return { excluded: 'excluded_publisher' };
+  // Tel Aviv-Yafo and Jerusalem municipalities are out of scope (README).
+  if (namesRedMunicipality(publisher, title)) return { excluded: 'excluded_publisher' };
 
   const item: NonNullable<ApifyOutcome['item']> = {
     source_tender_id: id,

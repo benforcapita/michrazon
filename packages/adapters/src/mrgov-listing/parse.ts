@@ -1,5 +1,6 @@
 import { isDocumentLike, jerusalemWallToUtc } from '@michrazon/core';
 import { isoDate, parseIsraeliDate } from '../datagov-beersheva/parse.ts';
+import { namesRedMunicipality } from '../redPublisher.ts';
 
 // Listing-page parsing (LLD §4.2). The real mr.gov.il DOM is TBD, so every
 // pattern is configurable; the defaults match the storefront markup shape we
@@ -84,6 +85,8 @@ export type ListingSkip = 'no_href' | 'document_url' | 'missing_id' | 'missing_t
 export interface ListingOutcome {
   item?: NormalizedListingItem;
   skipped?: ListingSkip;
+  /** Dropped on purpose (out of scope); not counted toward the skip rate. */
+  excluded?: 'excluded_publisher';
 }
 
 const DEFAULT_TENDER_ID_FROM_URL = /(\d{4,}|[0-9]{1,4}\/[0-9]{2,4})(?=[/?#]|$)/;
@@ -110,6 +113,8 @@ export function normalizeListingItem(
 
   const title = raw.fields.title;
   if (!title) return { skipped: 'missing_title' };
+  // Tel Aviv-Yafo and Jerusalem municipalities are out of scope (README).
+  if (namesRedMunicipality(raw.fields.publisher, title)) return { excluded: 'excluded_publisher' };
 
   const item: NormalizedListingItem = {
     source_tender_id: id.slice(0, 64),

@@ -110,6 +110,22 @@ describe('mrgov-listing adapter (facts-only)', () => {
     expect(requested).toEqual([ROBOTS_URL, pageUrl(1)]); // stops, no page 2
   });
 
+  it('drops RED municipality items without counting them as skipped', async () => {
+    const html = LISTING_HTML.replace(
+      '<span class="publisher">רשות החדשנות</span>',
+      '<span class="publisher">עיריית ת"א-יפו</span>',
+    );
+    const { http } = makeMockHttp({
+      [ROBOTS_URL]: { body: '<html></html>' },
+      [pageUrl(1)]: { body: html },
+      [pageUrl(2)]: { body: '<html><body></body></html>' },
+    });
+    const a = adapter();
+    const out = await collect(a, http);
+    expect(out.map((t) => t.source_tender_id)).toEqual(['2026-014']);
+    expect(a.counts).toEqual({ emitted: 1, skipped: 2 }); // PDF link + missing id, as before
+  });
+
   it('starts at the configured first page index (0-based paging)', async () => {
     const { http, requested } = makeMockHttp({
       [ROBOTS_URL]: { body: '<html></html>' },

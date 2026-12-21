@@ -17,7 +17,10 @@ import { runClassify } from '../../apps/worker/src/tasks/classify';
 import { runDigestBuild, runDigestSend } from '../../apps/worker/src/tasks/digest';
 import { classifiedRows, startHarness, type Harness } from './dryrunHarness';
 
-const FIXTURE = resolve(process.env['MRGOV_FIXTURE'] ?? 'tests/fixtures/mrgov/listing.html');
+const FIXTURE = resolve(process.env['MRGOV_FIXTURE'] ?? 'tests/fixtures/mrgov/listing.clean.html');
+// The unit-test fixture holds 2 good items, a PDF link and an item with no
+// tender number on purpose: 50% skipped, so the skip-rate guard must fail it.
+const MIXED_FIXTURE = resolve('tests/fixtures/mrgov/listing.html');
 const ROBOTS = 'https://mr.gov.il/robots.txt';
 const BASE = 'https://mr.gov.il/ilgstorefront/he/search/?s=TENDER';
 const pageUrl = (p: number) => `${BASE}&page=${p}`;
@@ -92,6 +95,19 @@ describe(`mr.gov.il no-email dry run (${FIXTURE})`, () => {
     await h.tdb.pool.query("delete from pipeline_runs where source_id = 'mrgov_listing'");
   });
 
+  it('mostly broken page: a skip rate over 30% records a failed run and an alert', async () => {
+    const alerts = new MemoryAlertSink();
+    const { http } = localHttp({ [pageUrl(1)]: readFileSync(MIXED_FIXTURE, 'utf8') });
+    const res = await runIngest(h.deps(http, alerts, NOW), new MrGovListingAdapter({ listingPageUrl: pageUrl }));
+    console.log(`[mrgov skip guard] status=${res?.status} counts=${JSON.stringify(res?.counts)} error="${res?.error}"`);
+    expect(res?.status).toBe('failed');
+    expect(res?.error).toMatch(/skip rate 50%/);
+    expect(alerts.alerts.some((a) => a.severity === 'critical')).toBe(true);
+    // Drop the half-ingested rows and the failed run so the clean ingest starts fresh.
+    await h.tdb.pool.query("delete from tenders where source_id = 'mrgov_listing'");
+    await h.tdb.pool.query("delete from pipeline_runs where source_id = 'mrgov_listing'");
+  });
+
   it('fixture ingest -> classify -> digest build -> digest send, with zero emails leaving', async () => {
     const alerts = new MemoryAlertSink();
     const { http, requested } = localHttp({ [pageUrl(1)]: readFileSync(FIXTURE, 'utf8') });
@@ -128,7 +144,8 @@ describe(`mr.gov.il no-email dry run (${FIXTURE})`, () => {
       `[mrgov http] listing requests: ${requested.filter((u) => u !== ROBOTS).join(', ')}`,
     );
 
-    expect(ingest?.status).not.toBe('failed');
+    expect(ingest?.status).toBe('ok');
+    expect(cls.length).toBeGreaterThan(0);
     expect(h.fetchCalls()).toBe(0);
     for (const e of h.sent) expect(e.to).toMatch(/@dryrun\.invalid$/);
   });

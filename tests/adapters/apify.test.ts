@@ -272,13 +272,25 @@ describe('normalizeApifyRecord', () => {
       'bad_dates',
     );
   });
-  it('excludes Tel Aviv-Yafo and Jerusalem municipalities', () => {
-    expect(normalizeApifyRecord({ ...base, publisher: 'עיריית תל אביב-יפו' }, NOW).excluded).toBe(
-      'excluded_publisher',
-    );
-    expect(normalizeApifyRecord({ ...base, publisher: 'עיריית ירושלים' }, NOW).excluded).toBe(
-      'excluded_publisher',
-    );
+  it.each([
+    'עיריית תל אביב-יפו',
+    'עיריית תל-אביב-יפו',
+    'עיריית ת"א',
+    'עיריית ת״א-יפו',
+    'עיריית ירושלים',
+    'עירית ירושלים',
+    'Tel Aviv-Yafo Municipality',
+    'Jerusalem Municipality',
+    'Municipality of Jerusalem',
+  ])('excludes the RED municipality publisher %s', (publisher) => {
+    expect(normalizeApifyRecord({ ...base, publisher }, NOW).excluded).toBe('excluded_publisher');
+  });
+  it('excludes a RED municipality named only in the title', () => {
+    const rec = { ...base, pageTitle: 'עיריית ירושלים - שירותי ענן' };
+    expect(normalizeApifyRecord(rec, NOW).excluded).toBe('excluded_publisher');
+  });
+  it.each(['עיריית חיפה', 'משרד ירושלים ומורשת', 'משרד הבריאות'])('keeps %s', (publisher) => {
+    expect(normalizeApifyRecord({ ...base, publisher }, NOW).item?.publisher).toBe(publisher);
   });
   it('falls back to type:tenderId when there is no publication id', () => {
     expect(
