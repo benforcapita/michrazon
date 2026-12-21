@@ -14,6 +14,9 @@ export const DEFAULT_JEV_MIN_CONFIDENCE = 0.55;
 /** JEV_TIMEOUT_MS default (PRO-818): a hung TypeSafe call must not block the tick. */
 export const DEFAULT_JEV_TIMEOUT_MS = 15_000;
 export const TYPESAFE_DEFAULT_BASE_URL = 'https://api.typesafe.ai';
+/** POST /v1/systemone rejects a missing or empty `model` with 422; the
+ *  `jev-latest` alias (listed by GET /v1/models) tracks the current Jev. */
+export const DEFAULT_TYPESAFE_MODEL = 'jev-latest';
 
 export interface JevSystemOneRequest {
   state: unknown;
@@ -60,18 +63,52 @@ export function createJevSystemOneClient(opts: JevHttpClientOptions): JevSystemO
           'Authorization': `Bearer ${opts.apiKey}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ ...req, model: req.model ?? opts.model }),
+        body: JSON.stringify({
+          ...req,
+          model: req.model?.trim() || opts.model?.trim() || DEFAULT_TYPESAFE_MODEL,
+        }),
         signal: AbortSignal.timeout(timeoutMs),
       }),
       timedOut,
     ]).finally(() => clearTimeout(timer));
-    const body = (await res.json()) as { error?: { message?: string } | string };
+    const body = (await res.json()) as unknown;
     if (res.status >= 400) {
-      const msg = typeof body.error === 'string' ? body.error : (body.error?.message ?? 'unknown');
-      throw new Error(`typesafe api error (${res.status}): ${msg}`);
+      throw new Error(`typesafe api error (${res.status}): ${typesafeErrorMessage(body)}`);
     }
     return body;
   };
+}
+
+/** Pulls a readable reason out of a TypeSafe error body: `error` (string or
+ *  `{ message }`) or FastAPI's `detail` (string, `{ message }`, or a
+ *  validation array of `{ loc, msg }`). Falls back to 'unknown'. */
+export function typesafeErrorMessage(body: unknown): string {
+  if (!body || typeof body !== 'object') return 'unknown';
+  const { error, detail } = body as { error?: unknown; detail?: unknown };
+  return messageOf(error) ?? messageOf(detail) ?? 'unknown';
+}
+
+function messageOf(value: unknown): string | undefined {
+  if (typeof value === 'string') return value.trim() || undefined;
+  if (Array.isArray(value)) {
+    const parts = value
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (!item || typeof item !== 'object') return undefined;
+        const { loc, msg } = item as { loc?: unknown; msg?: unknown };
+        if (typeof msg !== 'string') return undefined;
+        return Array.isArray(loc) && loc.length > 0 ? `${loc.join('.')}: ${msg}` : msg;
+      })
+      .filter((part): part is string => !!part);
+    return parts.length > 0 ? parts.join('; ') : undefined;
+  }
+  if (value && typeof value === 'object') {
+    const { message, error_type } = value as { message?: unknown; error_type?: unknown };
+    if (typeof message === 'string' && message.trim()) {
+      return typeof error_type === 'string' && error_type ? `${error_type}: ${message}` : message;
+    }
+  }
+  return undefined;
 }
 
 // Relevance + category criteria mirror SYSTEM_PROMPT's domain definition.

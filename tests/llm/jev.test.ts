@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createJevSystemOneClient,
   DEFAULT_JEV_MIN_CONFIDENCE,
+  DEFAULT_TYPESAFE_MODEL,
   isDigestEligible,
   JevClassifier,
   KeywordClassifier,
@@ -167,6 +168,71 @@ describe('createJevSystemOneClient', () => {
       }),
     });
     await expect(client({ state: {}, questions: {} })).rejects.toThrow('401');
+  });
+
+  function captureModel(opts: { model?: string } = {}) {
+    const bodies: Record<string, unknown>[] = [];
+    const client = createJevSystemOneClient({
+      apiKey: 'k',
+      ...opts,
+      fetchImpl: async (_url, init) => {
+        bodies.push(JSON.parse(init.body) as Record<string, unknown>);
+        return { status: 200, json: async () => ({ answers: {} }) };
+      },
+    });
+    return { client, bodies };
+  }
+
+  it("defaults model to 'jev-latest' when opts.model is omitted", async () => {
+    expect(DEFAULT_TYPESAFE_MODEL).toBe('jev-latest');
+    const { client, bodies } = captureModel();
+    await client({ state: {}, questions: {} });
+    expect(bodies[0]?.['model']).toBe('jev-latest');
+  });
+
+  it("defaults model to 'jev-latest' when opts.model or req.model is empty", async () => {
+    const { client, bodies } = captureModel({ model: '' });
+    await client({ state: {}, questions: {} });
+    await client({ state: {}, model: '  ', questions: {} });
+    expect(bodies.map((b) => b['model'])).toEqual(['jev-latest', 'jev-latest']);
+  });
+
+  it('prefers req.model over opts.model', async () => {
+    const { client, bodies } = captureModel({ model: 'jev-1.14.0' });
+    await client({ state: {}, model: 'jev-1.13.0', questions: {} });
+    expect(bodies[0]?.['model']).toBe('jev-1.13.0');
+  });
+
+  it('reads a FastAPI 422 detail array instead of reporting unknown', async () => {
+    const client = createJevSystemOneClient({
+      apiKey: 'k',
+      fetchImpl: async () => ({
+        status: 422,
+        json: async () => ({
+          detail: [
+            { type: 'missing', loc: ['body', 'model'], msg: 'Field required', input: {} },
+          ],
+        }),
+      }),
+    });
+    const err = client({ state: {}, questions: {} });
+    await expect(err).rejects.toThrow('typesafe api error (422): body.model: Field required');
+  });
+
+  it('reads a 400 { detail: { message } } body instead of reporting unknown', async () => {
+    const client = createJevSystemOneClient({
+      apiKey: 'k',
+      fetchImpl: async () => ({
+        status: 400,
+        json: async () => ({
+          detail: { error_type: 'invalid_request', message: 'unknown question type' },
+        }),
+      }),
+    });
+    const err = client({ state: {}, questions: {} });
+    await expect(err).rejects.toThrow(
+      'typesafe api error (400): invalid_request: unknown question type',
+    );
   });
 });
 

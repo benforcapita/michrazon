@@ -64,6 +64,39 @@ export const DEFAULT_FIELD_MAP: DatagovFieldMap = {
 
 const norm = (s: string): string => s.trim().replace(/\s+/g, ' ');
 
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  nbsp: '\u00a0',
+};
+
+const fromCodePoint = (cp: number, raw: string): string =>
+  Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)
+    ? String.fromCodePoint(cp)
+    : raw;
+
+/**
+ * Decode the HTML entities live CKAN text carries (e.g. `הליך מס&#39; 37/2026`):
+ * decimal `&#NN;`, hex `&#xHH;` and the common named ones. Single pass, so
+ * `&amp;#39;` decodes to the literal `&#39;`; unknown entities stay as-is.
+ * Values are plain text from here on — mail templates HTML-escape on render.
+ */
+export function decodeHtmlEntities(s: string): string {
+  return s.replace(/&(#[xX][0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);/g, (raw, body: string) => {
+    if (body[0] === '#') {
+      const hex = body[1] === 'x' || body[1] === 'X';
+      return fromCodePoint(Number.parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10), raw);
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] ?? raw;
+  });
+}
+
+/** Entity-decoded, whitespace-collapsed text value. */
+const text = (v: unknown): string => norm(decodeHtmlEntities(String(v)));
+
 /**
  * Normalize a source column name for matching: whitespace-collapsed and
  * case-insensitive (so CKAN's `URL` matches the `url` candidate). Lowercasing
@@ -106,11 +139,13 @@ export function normalizeRecord(
 ): NormalizeOutcome {
   const map: DatagovFieldMap = { ...DEFAULT_FIELD_MAP, ...opts.fieldMap };
 
-  const id = pick(record, map.source_tender_id);
-  if (id == null || String(id).trim() === '') return { skipped: 'missing_id' };
+  const idRaw = pick(record, map.source_tender_id);
+  // Ids keep their inner spacing (natural key); only entities and ends change.
+  const id = idRaw == null ? '' : decodeHtmlEntities(String(idRaw)).trim();
+  if (id === '') return { skipped: 'missing_id' };
 
   const titleRaw = pick(record, map.title);
-  const title = titleRaw == null ? '' : norm(String(titleRaw));
+  const title = titleRaw == null ? '' : text(titleRaw);
   if (!title) return { skipped: 'missing_title' };
 
   let officialUrl = pick(record, map.official_url);
@@ -125,14 +160,14 @@ export function normalizeRecord(
 
   const tender: DatagovTender = {
     source_id: 'datagov_beersheva',
-    source_tender_id: String(id).trim(),
+    source_tender_id: id,
     title,
     official_url: url.href,
   };
 
   const publisher = pick(record, map.publisher);
-  if (publisher != null && String(publisher).trim() !== '') {
-    tender.publisher = norm(String(publisher));
+  if (publisher != null && text(publisher) !== '') {
+    tender.publisher = text(publisher);
   }
 
   const published = parseIsraeliDate(pick(record, map.published_at));

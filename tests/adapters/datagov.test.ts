@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DatagovBeershevaAdapter, normalizeRecord, parseIsraeliDate } from '@michrazon/adapters';
+import {
+  DatagovBeershevaAdapter,
+  decodeHtmlEntities,
+  normalizeRecord,
+  parseIsraeliDate,
+} from '@michrazon/adapters';
 import { makeCtx, makeMockHttp } from '../helpers/mockHttp';
 
 const FIXTURES = join(__dirname, '../fixtures/datagov');
@@ -150,5 +155,46 @@ describe('parseIsraeliDate', () => {
 
   it('ignores an out-of-range wall time instead of trusting it', () => {
     expect(parseIsraeliDate('22/12/2026 25:00:00')).toMatchObject({ day: 22, hour: undefined });
+  });
+});
+
+describe('HTML entities in live CKAN text (first live Beersheva run)', () => {
+  const record = (overrides: Record<string, unknown>) => ({
+    'מספר מכרז': '37/2026',
+    'שם מכרז': 'פיתוח אתר',
+    'מפרסם': 'עיריית באר שבע',
+    URL: 'https://data.gov.il/dataset/tenders-beersheva/r/37',
+    ...overrides,
+  });
+
+  it('decodes &#39; in the tender number and title', () => {
+    const { tender } = normalizeRecord(
+      record({
+        'מספר מכרז': 'הליך מס&#39; 37/2026',
+        'שם מכרז': 'הליך מס&#39; 37/2026 לפיתוח אתר',
+      }),
+      { datasetUrl: DATASET },
+    );
+    expect(tender!.source_tender_id).toBe("הליך מס' 37/2026");
+    expect(tender!.title).toBe("הליך מס' 37/2026 לפיתוח אתר");
+  });
+
+  it('decodes &quot; and &amp; in title and publisher', () => {
+    const { tender } = normalizeRecord(
+      record({
+        'שם מכרז': 'תכנית &quot;פסיעות ראשונות&quot; - פיתוח &amp; תחזוקה',
+        'מפרסם': 'אגף מחשוב &amp; מערכות מידע',
+      }),
+      { datasetUrl: DATASET },
+    );
+    expect(tender!.title).toBe('תכנית "פסיעות ראשונות" - פיתוח & תחזוקה');
+    expect(tender!.publisher).toBe('אגף מחשוב & מערכות מידע');
+  });
+
+  it('decodes numeric, hex and named entities and leaves unknown ones alone', () => {
+    expect(decodeHtmlEntities('a&#39;b&#x27;c&apos;d')).toBe("a'b'c'd");
+    expect(decodeHtmlEntities('&lt;x&gt; &AMP; y&nbsp;z')).toBe('<x> & y\u00a0z');
+    expect(decodeHtmlEntities('&amp;#39;')).toBe('&#39;'); // single pass, no double decode
+    expect(decodeHtmlEntities('&copy; &#0; & plain')).toBe('&copy; &#0; & plain');
   });
 });

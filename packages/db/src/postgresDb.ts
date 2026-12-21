@@ -284,16 +284,19 @@ export class PostgresDb implements Db {
     return r.rows;
   }
 
-  async listUnclassified(limit: number): Promise<TenderRow[]> {
+  async listUnclassified(limit: number, asOf: Date = new Date()): Promise<TenderRow[]> {
     const r = await this.q.query<TenderRow>(
       `select * from tenders t
        where t.retired_at is null
+         and (t.submission_deadline is null or t.submission_deadline >= $2)
          and not exists (
            select 1 from tender_classifications c
            where c.tender_id = t.id and c.input_hash = t.content_hash and c.status = 'ok')
-       order by t.first_seen_at
+       order by t.submission_deadline asc nulls last,
+                t.published_at desc nulls last,
+                t.first_seen_at
        limit $1`,
-      [limit],
+      [limit, asOf],
     );
     return r.rows;
   }
@@ -344,7 +347,11 @@ export class PostgresDb implements Db {
     return { input: row?.input ?? 0, output: row?.output ?? 0 };
   }
 
-  async listDigestEligible(tenderIds: string[], threshold: number): Promise<DigestEligibleItem[]> {
+  async listDigestEligible(
+    tenderIds: string[],
+    threshold: number,
+    asOf: Date = new Date(),
+  ): Promise<DigestEligibleItem[]> {
     if (tenderIds.length === 0) return [];
     const r = await this.q.query<{ tender: TenderRow; classification: TenderClassificationRow }>(
       `select
@@ -358,8 +365,9 @@ export class PostgresDb implements Db {
          and c.is_relevant
          and not c.uncertain
          and c.confidence >= $2
+         and (t.submission_deadline is null or t.submission_deadline >= $3)
        order by c.confidence desc`,
-      [tenderIds, threshold],
+      [tenderIds, threshold, asOf],
     );
     return r.rows;
   }

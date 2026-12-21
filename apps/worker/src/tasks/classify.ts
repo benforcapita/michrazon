@@ -15,8 +15,10 @@ export async function runClassify(deps: WorkerDeps): Promise<RunResult | null> {
       keyword_fallback: 0,
     };
     let fallbackReason: string | null = null;
-    const tenders = await deps.db.listUnclassified(BATCH);
-    const today = jerusalemDate(deps.now());
+    const at = deps.now();
+    // Expired tenders never reach the classifier; open ones come first (deadline asc).
+    const tenders = await deps.db.listUnclassified(BATCH, at);
+    const today = jerusalemDate(at);
 
     for (const tender of tenders) {
       const spent = await deps.db.sumClassificationTokensOnDate(today);

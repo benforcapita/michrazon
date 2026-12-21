@@ -88,16 +88,23 @@ export interface Db {
   getTenderByNaturalKey(sourceId: string, sourceTenderId: string): Promise<TenderRow | null>;
   /** Tenders first seen since `since` (digest membership window, LLD §11). */
   listTendersFirstSeenSince(since: Date): Promise<TenderRow[]>;
-  /** Tenders lacking an 'ok' classification for their current content hash. */
-  listUnclassified(limit: number): Promise<TenderRow[]>;
+  /** Tenders lacking an 'ok' classification for their current content hash,
+   *  excluding those whose submission_deadline is before `asOf` (default now).
+   *  Soonest deadline first, then newest published, then undated ones. */
+  listUnclassified(limit: number, asOf?: Date): Promise<TenderRow[]>;
   countNewTendersSince(sourceId: string, since: Date): Promise<number>;
 
   // ---- classifications ----
   insertClassification(
     row: Omit<TenderClassificationRow, 'id' | 'created_at'>,
   ): Promise<TenderClassificationRow>;
-  /** Relevant, ok-status, confidence >= threshold, not uncertain — for digest build. */
-  listDigestEligible(tenderIds: string[], threshold: number): Promise<DigestEligibleItem[]>;
+  /** Relevant, ok-status, confidence >= threshold, not uncertain, and not
+   *  expired (submission_deadline null or >= `asOf`, default now) — for digests. */
+  listDigestEligible(
+    tenderIds: string[],
+    threshold: number,
+    asOf?: Date,
+  ): Promise<DigestEligibleItem[]>;
   /** Token spend for the LLM daily budget (LLD §8.5) on a Jerusalem date. */
   sumClassificationTokensOnDate(dateYmd: string): Promise<{ input: number; output: number }>;
 
