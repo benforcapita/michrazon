@@ -1,0 +1,513 @@
+profile	listing	biddable	constraints	label_1	reason_1	unsure	label_2	reason_2
+electrical	mr-4000624547	true		no	This listing is for an accredited metrology lab, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626722	true	excluded	no	This listing is for LPG supply and servicing, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626723	true	short-lead	no	This listing is for tractor procurement, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000623453	true		no	This listing is for thermal optics procurement, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626734	true		want	Ongoing contractor electrical work matches fixed-building electrical maintenance.	no
+electrical	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626735	true	short-lead	no	This listing is for a subscription to a legal database, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626738	true		no	This listing is for laptop supply, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626291	true	short-lead	no	This listing is for radio hardware supply, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626762	true		no	This listing is for infectious waste removal, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626176	true		no	This listing is for organizational strategy consulting, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626372	true		no	This listing is for orthopedic implants, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626462	true		no	This listing is for operating-table supplies, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000625876	true		no	This listing is for insurance underwriting, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000625864	true	short-lead	no	This listing is for an installed smart-sensor system, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626646	true		no	This listing is for medical wrapping supplies, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000622406	true		no	This listing is for public passenger transport operation, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624686	true		no	This listing is for a state real-estate sale, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624720	true		no	This listing is for a property purchase, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624992	true		no	This listing is for internal mail distribution, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626594	true		no	This listing is for medical textiles supply, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624688	true		no	This listing is for a property lease, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000625416	true	expired	no	This listing is for legal software licenses, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000625426	true	expired	maybe	Fire-safety equipment maintenance may include electrical installation, but the equipment type is unspecified.	yes
+electrical	mr-4000625370	true		no	This listing is for health and nutrition surveys, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626382	true		no	This listing is for building and infrastructure construction, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000623960	true		no	This listing is for soil interpretation services, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624493	true		no	This listing is for running an extracurricular education program, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626465	true		no	This listing is for diaper supply, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000625241	true	expired	no	This listing is for moving and porter services, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000624659	true		no	This listing is for consumable medical equipment, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626549	true		no	This listing is for institutional supplies, not fixed-building electrical installation or maintenance.	no
+electrical	mr-4000626560	true		no	This listing is for endoscopic equipment, not fixed-building electrical installation or maintenance.	no
+electrical	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not fixed-building electrical installation or maintenance.	no
+electrical	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not fixed-building electrical installation or maintenance.	no
+electrical	bs-03	true	short-lead	no	This listing is for organizational consulting for service processes, not fixed-building electrical installation or maintenance.	no
+electrical	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not fixed-building electrical installation or maintenance.	no
+electrical	bs-05	true		no	This listing is for water and wastewater engineering design, not fixed-building electrical installation or maintenance.	no
+electrical	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not fixed-building electrical installation or maintenance.	no
+electrical	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not fixed-building electrical installation or maintenance.	no
+electrical	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not fixed-building electrical installation or maintenance.	no
+electrical	bs-09	true		no	This listing is for leasing premises for clubs, not fixed-building electrical installation or maintenance.	no
+electrical	bs-10	true	short-lead	no	This listing is for pension rights advice for human resources, not fixed-building electrical installation or maintenance.	no
+electrical	bs-11	true		no	This listing is for hotel-zoned real estate, not fixed-building electrical installation or maintenance.	no
+electrical	bs-12	true		no	This listing is for specialist counseling for teenagers, not fixed-building electrical installation or maintenance.	no
+electrical	bs-13	true		no	This listing is for school passenger transport, not fixed-building electrical installation or maintenance.	no
+electrical	bs-14	true		no	This listing is for temporary event sound and lighting, not fixed-building electrical installation or maintenance.	no
+electrical	bs-15	true	expired	no	This listing is for transporting welfare clients, not fixed-building electrical installation or maintenance.	no
+electrical	bs-16	true		no	This listing is for landscaping and tree pruning, not fixed-building electrical installation or maintenance.	no
+electrical	bs-17	true	expired	no	This listing is for financial accounting and controls, not fixed-building electrical installation or maintenance.	no
+electrical	bs-18	true	expired	no	This listing is for running community education programs, not fixed-building electrical installation or maintenance.	no
+electrical	bs-19	true		no	This listing is for a commercial property lease, not fixed-building electrical installation or maintenance.	no
+electrical	bs-20	true		no	This listing is for specialist supported living services, not fixed-building electrical installation or maintenance.	no
+electrical	probe-duplicate	true	duplicate	want	The repeated notice has the same relevant electrical scope as the original.	no
+electrical	probe-undated	true		want	Public-building electrical work fits even though the deadline is unknown.	no
+electrical	probe-stale	true	stale-undated	want	The work fits the trade regardless of whether the old undated notice is eligible.	no
+electrical	probe-canceled	false		want	The electrical scope fits, but the separate biddability flag excludes the canceled notice.	no
+infrastructure	mr-4000624547	true		no	This listing is for an accredited metrology lab, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626722	true		no	This listing is for LPG supply and servicing, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626723	true		no	This listing is for tractor procurement, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000623453	true		no	This listing is for thermal optics procurement, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626734	true		no	This listing is for ongoing building electrical work, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626735	true		no	This listing is for a subscription to a legal database, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626738	true		no	This listing is for laptop supply, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626727	true		want	Management and maintenance of hospital server-farm IT infrastructure are the requested services.	no
+infrastructure	mr-4000626291	true		no	This listing is for radio hardware supply, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626762	true		no	This listing is for infectious waste removal, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626176	true		no	This listing is for organizational strategy consulting, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626372	true		no	This listing is for orthopedic implants, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626462	true		no	This listing is for operating-table supplies, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625876	true		no	This listing is for insurance underwriting, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625864	true		insufficient	The sensor system includes installation and operation, but the title does not establish network maintenance work.	yes
+infrastructure	mr-4000626646	true		no	This listing is for medical wrapping supplies, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000622406	true		no	This listing is for public passenger transport operation, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624686	true		no	This listing is for a state real-estate sale, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624720	true		no	This listing is for a property purchase, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624992	true		no	This listing is for internal mail distribution, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626594	true		no	This listing is for medical textiles supply, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624688	true		no	This listing is for a property lease, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625416	true	expired	no	This listing is for legal software licenses, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625370	true		no	This listing is for health and nutrition surveys, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626382	true		no	This listing is for building and infrastructure construction, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000623960	true		no	This listing is for soil interpretation services, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624493	true		no	This listing is for running an extracurricular education program, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626465	true		no	This listing is for diaper supply, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000625241	true	expired	no	This listing is for moving and porter services, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000624659	true		no	This listing is for consumable medical equipment, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626549	true		no	This listing is for institutional supplies, not server or network infrastructure maintenance.	no
+infrastructure	mr-4000626560	true		no	This listing is for endoscopic equipment, not server or network infrastructure maintenance.	no
+infrastructure	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not server or network infrastructure maintenance.	no
+infrastructure	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not server or network infrastructure maintenance.	no
+infrastructure	bs-03	true		no	This listing is for organizational consulting for service processes, not server or network infrastructure maintenance.	no
+infrastructure	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not server or network infrastructure maintenance.	no
+infrastructure	bs-05	true		no	This listing is for water and wastewater engineering design, not server or network infrastructure maintenance.	no
+infrastructure	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not server or network infrastructure maintenance.	no
+infrastructure	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not server or network infrastructure maintenance.	no
+infrastructure	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not server or network infrastructure maintenance.	no
+infrastructure	bs-09	true		no	This listing is for leasing premises for clubs, not server or network infrastructure maintenance.	no
+infrastructure	bs-10	true		no	This listing is for pension rights advice for human resources, not server or network infrastructure maintenance.	no
+infrastructure	bs-11	true		no	This listing is for hotel-zoned real estate, not server or network infrastructure maintenance.	no
+infrastructure	bs-12	true		no	This listing is for specialist counseling for teenagers, not server or network infrastructure maintenance.	no
+infrastructure	bs-13	true		no	This listing is for school passenger transport, not server or network infrastructure maintenance.	no
+infrastructure	bs-14	true		no	This listing is for temporary event sound and lighting, not server or network infrastructure maintenance.	no
+infrastructure	bs-15	true	expired	no	This listing is for transporting welfare clients, not server or network infrastructure maintenance.	no
+infrastructure	bs-16	true		no	This listing is for landscaping and tree pruning, not server or network infrastructure maintenance.	no
+infrastructure	bs-17	true	expired	no	This listing is for financial accounting and controls, not server or network infrastructure maintenance.	no
+infrastructure	bs-18	true	expired	no	This listing is for running community education programs, not server or network infrastructure maintenance.	no
+infrastructure	bs-19	true		no	This listing is for a commercial property lease, not server or network infrastructure maintenance.	no
+infrastructure	bs-20	true		no	This listing is for specialist supported living services, not server or network infrastructure maintenance.	no
+infrastructure	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not server or network infrastructure maintenance.	no
+infrastructure	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not server or network infrastructure maintenance.	no
+infrastructure	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not server or network infrastructure maintenance.	no
+infrastructure	probe-canceled	false		no	This listing is for canceled electrical work, not server or network infrastructure maintenance.	no
+education	mr-4000624547	true		no	This listing is for an accredited metrology lab, not running or teaching youth education programs.	no
+education	mr-4000626722	true		no	This listing is for LPG supply and servicing, not running or teaching youth education programs.	no
+education	mr-4000626723	true	short-lead	no	This listing is for tractor procurement, not running or teaching youth education programs.	no
+education	mr-4000623453	true		no	This listing is for thermal optics procurement, not running or teaching youth education programs.	no
+education	mr-4000626734	true		no	This listing is for ongoing building electrical work, not running or teaching youth education programs.	no
+education	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not running or teaching youth education programs.	no
+education	mr-4000626735	true	short-lead	no	This listing is for a subscription to a legal database, not running or teaching youth education programs.	no
+education	mr-4000626738	true		no	This listing is for laptop supply, not running or teaching youth education programs.	no
+education	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not running or teaching youth education programs.	no
+education	mr-4000626291	true	short-lead	no	This listing is for radio hardware supply, not running or teaching youth education programs.	no
+education	mr-4000626762	true		no	This listing is for infectious waste removal, not running or teaching youth education programs.	no
+education	mr-4000626176	true		no	This listing is for organizational strategy consulting, not running or teaching youth education programs.	no
+education	mr-4000626372	true		no	This listing is for orthopedic implants, not running or teaching youth education programs.	no
+education	mr-4000626462	true		no	This listing is for operating-table supplies, not running or teaching youth education programs.	no
+education	mr-4000625876	true		no	This listing is for insurance underwriting, not running or teaching youth education programs.	no
+education	mr-4000625864	true	short-lead	no	This listing is for an installed smart-sensor system, not running or teaching youth education programs.	no
+education	mr-4000626646	true		no	This listing is for medical wrapping supplies, not running or teaching youth education programs.	no
+education	mr-4000622406	true		no	This listing is for public passenger transport operation, not running or teaching youth education programs.	no
+education	mr-4000624686	true		no	This listing is for a state real-estate sale, not running or teaching youth education programs.	no
+education	mr-4000620566	true	previously-sent	maybe	The national youth program fits the audience, but its operational support may not involve teaching.	yes
+education	mr-4000624720	true		no	This listing is for a property purchase, not running or teaching youth education programs.	no
+education	mr-4000624992	true		no	This listing is for internal mail distribution, not running or teaching youth education programs.	no
+education	mr-4000626594	true		no	This listing is for medical textiles supply, not running or teaching youth education programs.	no
+education	mr-4000624688	true		no	This listing is for a property lease, not running or teaching youth education programs.	no
+education	mr-4000625416	true	expired	no	This listing is for legal software licenses, not running or teaching youth education programs.	no
+education	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not running or teaching youth education programs.	no
+education	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not running or teaching youth education programs.	no
+education	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not running or teaching youth education programs.	no
+education	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not running or teaching youth education programs.	no
+education	mr-4000625370	true		no	This listing is for health and nutrition surveys, not running or teaching youth education programs.	no
+education	mr-4000626382	true		no	This listing is for building and infrastructure construction, not running or teaching youth education programs.	no
+education	mr-4000623960	true		no	This listing is for soil interpretation services, not running or teaching youth education programs.	no
+education	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not running or teaching youth education programs.	no
+education	mr-4000624493	true		want	The buyer wants an extracurricular education program delivered, directly matching this profile.	no
+education	mr-4000626465	true		no	This listing is for diaper supply, not running or teaching youth education programs.	no
+education	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not running or teaching youth education programs.	no
+education	mr-4000625241	true	expired	no	This listing is for moving and porter services, not running or teaching youth education programs.	no
+education	mr-4000624659	true		no	This listing is for consumable medical equipment, not running or teaching youth education programs.	no
+education	mr-4000626549	true		no	This listing is for institutional supplies, not running or teaching youth education programs.	no
+education	mr-4000626560	true		no	This listing is for endoscopic equipment, not running or teaching youth education programs.	no
+education	bs-01	false	expired	insufficient	The first-steps program title does not establish the age group or teaching scope.	yes
+education	bs-02	true	expired	maybe	The quiz involves educational content, but the contract may primarily be event production.	yes
+education	bs-03	true	short-lead	no	This listing is for organizational consulting for service processes, not running or teaching youth education programs.	no
+education	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not running or teaching youth education programs.	no
+education	bs-05	true		no	This listing is for water and wastewater engineering design, not running or teaching youth education programs.	no
+education	bs-06	false		want	Running a learning and play program matches the trade, even though this notice is sole-source.	no
+education	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not running or teaching youth education programs.	no
+education	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not running or teaching youth education programs.	no
+education	bs-09	true		maybe	Clubs could be relevant, but the invitation is a lease rather than a contract to teach.	yes
+education	bs-10	true	short-lead	no	This listing is for pension rights advice for human resources, not running or teaching youth education programs.	no
+education	bs-11	true		no	This listing is for hotel-zoned real estate, not running or teaching youth education programs.	no
+education	bs-12	true		no	This listing is for specialist counseling for teenagers, not running or teaching youth education programs.	no
+education	bs-13	true		no	This listing is for school passenger transport, not running or teaching youth education programs.	no
+education	bs-14	true		no	This listing is for temporary event sound and lighting, not running or teaching youth education programs.	no
+education	bs-15	true	expired	no	This listing is for transporting welfare clients, not running or teaching youth education programs.	no
+education	bs-16	true		no	This listing is for landscaping and tree pruning, not running or teaching youth education programs.	no
+education	bs-17	true	expired	no	This listing is for financial accounting and controls, not running or teaching youth education programs.	no
+education	bs-18	true	expired	want	The municipality asks the supplier to run community education programs.	no
+education	bs-19	true		no	This listing is for a commercial property lease, not running or teaching youth education programs.	no
+education	bs-20	true		no	This listing is for specialist supported living services, not running or teaching youth education programs.	no
+education	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not running or teaching youth education programs.	no
+education	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not running or teaching youth education programs.	no
+education	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not running or teaching youth education programs.	no
+education	probe-canceled	false		no	This listing is for canceled electrical work, not running or teaching youth education programs.	no
+people	mr-4000624547	true		no	This listing is for an accredited metrology lab, not organizational strategy and development.	no
+people	mr-4000626722	true		no	This listing is for LPG supply and servicing, not organizational strategy and development.	no
+people	mr-4000626723	true		no	This listing is for tractor procurement, not organizational strategy and development.	no
+people	mr-4000623453	true		no	This listing is for thermal optics procurement, not organizational strategy and development.	no
+people	mr-4000626734	true		no	This listing is for ongoing building electrical work, not organizational strategy and development.	no
+people	mr-4000625019	true		want	Organizational structure consulting directly matches the profile despite the combined pay scope.	no
+people	mr-4000626735	true		no	This listing is for a subscription to a legal database, not organizational strategy and development.	no
+people	mr-4000626738	true		no	This listing is for laptop supply, not organizational strategy and development.	no
+people	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not organizational strategy and development.	no
+people	mr-4000626291	true		no	This listing is for radio hardware supply, not organizational strategy and development.	no
+people	mr-4000626762	true		no	This listing is for infectious waste removal, not organizational strategy and development.	no
+people	mr-4000626176	true		want	Organizational and strategic consulting for employers is the stated scope.	no
+people	mr-4000626372	true		no	This listing is for orthopedic implants, not organizational strategy and development.	no
+people	mr-4000626462	true		no	This listing is for operating-table supplies, not organizational strategy and development.	no
+people	mr-4000625876	true		no	This listing is for insurance underwriting, not organizational strategy and development.	no
+people	mr-4000625864	true		no	This listing is for an installed smart-sensor system, not organizational strategy and development.	no
+people	mr-4000626646	true		no	This listing is for medical wrapping supplies, not organizational strategy and development.	no
+people	mr-4000622406	true		no	This listing is for public passenger transport operation, not organizational strategy and development.	no
+people	mr-4000624686	true		no	This listing is for a state real-estate sale, not organizational strategy and development.	no
+people	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not organizational strategy and development.	no
+people	mr-4000624720	true		no	This listing is for a property purchase, not organizational strategy and development.	no
+people	mr-4000624992	true		no	This listing is for internal mail distribution, not organizational strategy and development.	no
+people	mr-4000626594	true		no	This listing is for medical textiles supply, not organizational strategy and development.	no
+people	mr-4000624688	true		no	This listing is for a property lease, not organizational strategy and development.	no
+people	mr-4000625416	true	expired	no	This listing is for legal software licenses, not organizational strategy and development.	no
+people	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not organizational strategy and development.	no
+people	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not organizational strategy and development.	no
+people	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not organizational strategy and development.	no
+people	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not organizational strategy and development.	no
+people	mr-4000625370	true		no	This listing is for health and nutrition surveys, not organizational strategy and development.	no
+people	mr-4000626382	true		no	This listing is for building and infrastructure construction, not organizational strategy and development.	no
+people	mr-4000623960	true		no	This listing is for soil interpretation services, not organizational strategy and development.	no
+people	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not organizational strategy and development.	no
+people	mr-4000624493	true		no	This listing is for running an extracurricular education program, not organizational strategy and development.	no
+people	mr-4000626465	true		no	This listing is for diaper supply, not organizational strategy and development.	no
+people	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not organizational strategy and development.	no
+people	mr-4000625241	true	expired	no	This listing is for moving and porter services, not organizational strategy and development.	no
+people	mr-4000624659	true		no	This listing is for consumable medical equipment, not organizational strategy and development.	no
+people	mr-4000626549	true		no	This listing is for institutional supplies, not organizational strategy and development.	no
+people	mr-4000626560	true		no	This listing is for endoscopic equipment, not organizational strategy and development.	no
+people	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not organizational strategy and development.	no
+people	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not organizational strategy and development.	no
+people	bs-03	true		want	The roster explicitly seeks an organizational consultant to develop service processes.	no
+people	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not organizational strategy and development.	no
+people	bs-05	true		no	This listing is for water and wastewater engineering design, not organizational strategy and development.	no
+people	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not organizational strategy and development.	no
+people	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not organizational strategy and development.	no
+people	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not organizational strategy and development.	no
+people	bs-09	true		no	This listing is for leasing premises for clubs, not organizational strategy and development.	no
+people	bs-10	true		no	This listing is for pension rights advice for human resources, not organizational strategy and development.	no
+people	bs-11	true		no	This listing is for hotel-zoned real estate, not organizational strategy and development.	no
+people	bs-12	true		no	This listing is for specialist counseling for teenagers, not organizational strategy and development.	no
+people	bs-13	true		no	This listing is for school passenger transport, not organizational strategy and development.	no
+people	bs-14	true		no	This listing is for temporary event sound and lighting, not organizational strategy and development.	no
+people	bs-15	true	expired	no	This listing is for transporting welfare clients, not organizational strategy and development.	no
+people	bs-16	true		no	This listing is for landscaping and tree pruning, not organizational strategy and development.	no
+people	bs-17	true	expired	no	This listing is for financial accounting and controls, not organizational strategy and development.	no
+people	bs-18	true	expired	no	This listing is for running community education programs, not organizational strategy and development.	no
+people	bs-19	true		no	This listing is for a commercial property lease, not organizational strategy and development.	no
+people	bs-20	true		no	This listing is for specialist supported living services, not organizational strategy and development.	no
+people	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not organizational strategy and development.	no
+people	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not organizational strategy and development.	no
+people	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not organizational strategy and development.	no
+people	probe-canceled	false		no	This listing is for canceled electrical work, not organizational strategy and development.	no
+freight	mr-4000624547	true		no	This listing is for an accredited metrology lab, not freight or equipment moving.	no
+freight	mr-4000626722	true		no	This listing is for LPG supply and servicing, not freight or equipment moving.	no
+freight	mr-4000626723	true		no	This listing is for tractor procurement, not freight or equipment moving.	no
+freight	mr-4000623453	true		no	This listing is for thermal optics procurement, not freight or equipment moving.	no
+freight	mr-4000626734	true		no	This listing is for ongoing building electrical work, not freight or equipment moving.	no
+freight	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not freight or equipment moving.	no
+freight	mr-4000626735	true		no	This listing is for a subscription to a legal database, not freight or equipment moving.	no
+freight	mr-4000626738	true		no	This listing is for laptop supply, not freight or equipment moving.	no
+freight	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not freight or equipment moving.	no
+freight	mr-4000626291	true		no	This listing is for radio hardware supply, not freight or equipment moving.	no
+freight	mr-4000626762	true	excluded	no	This listing is for infectious waste removal, not freight or equipment moving.	no
+freight	mr-4000626176	true		no	This listing is for organizational strategy consulting, not freight or equipment moving.	no
+freight	mr-4000626372	true		no	This listing is for orthopedic implants, not freight or equipment moving.	no
+freight	mr-4000626462	true		no	This listing is for operating-table supplies, not freight or equipment moving.	no
+freight	mr-4000625876	true		no	This listing is for insurance underwriting, not freight or equipment moving.	no
+freight	mr-4000625864	true		no	This listing is for an installed smart-sensor system, not freight or equipment moving.	no
+freight	mr-4000626646	true		no	This listing is for medical wrapping supplies, not freight or equipment moving.	no
+freight	mr-4000622406	true		no	This listing is for public passenger transport operation, not freight or equipment moving.	no
+freight	mr-4000624686	true		no	This listing is for a state real-estate sale, not freight or equipment moving.	no
+freight	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not freight or equipment moving.	no
+freight	mr-4000624720	true		no	This listing is for a property purchase, not freight or equipment moving.	no
+freight	mr-4000624992	true		maybe	Internal mail distribution is adjacent to logistics, but may require personnel rather than freight handling.	yes
+freight	mr-4000626594	true		no	This listing is for medical textiles supply, not freight or equipment moving.	no
+freight	mr-4000624688	true		no	This listing is for a property lease, not freight or equipment moving.	no
+freight	mr-4000625416	true	expired	no	This listing is for legal software licenses, not freight or equipment moving.	no
+freight	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not freight or equipment moving.	no
+freight	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not freight or equipment moving.	no
+freight	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not freight or equipment moving.	no
+freight	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not freight or equipment moving.	no
+freight	mr-4000625370	true		no	This listing is for health and nutrition surveys, not freight or equipment moving.	no
+freight	mr-4000626382	true		no	This listing is for building and infrastructure construction, not freight or equipment moving.	no
+freight	mr-4000623960	true		no	This listing is for soil interpretation services, not freight or equipment moving.	no
+freight	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not freight or equipment moving.	no
+freight	mr-4000624493	true		no	This listing is for running an extracurricular education program, not freight or equipment moving.	no
+freight	mr-4000626465	true		no	This listing is for diaper supply, not freight or equipment moving.	no
+freight	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not freight or equipment moving.	no
+freight	mr-4000625241	true	expired	want	Moving and porter services are a direct trade match.	no
+freight	mr-4000624659	true		no	This listing is for consumable medical equipment, not freight or equipment moving.	no
+freight	mr-4000626549	true		no	This listing is for institutional supplies, not freight or equipment moving.	no
+freight	mr-4000626560	true		no	This listing is for endoscopic equipment, not freight or equipment moving.	no
+freight	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not freight or equipment moving.	no
+freight	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not freight or equipment moving.	no
+freight	bs-03	true		no	This listing is for organizational consulting for service processes, not freight or equipment moving.	no
+freight	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not freight or equipment moving.	no
+freight	bs-05	true		no	This listing is for water and wastewater engineering design, not freight or equipment moving.	no
+freight	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not freight or equipment moving.	no
+freight	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not freight or equipment moving.	no
+freight	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not freight or equipment moving.	no
+freight	bs-09	true		no	This listing is for leasing premises for clubs, not freight or equipment moving.	no
+freight	bs-10	true		no	This listing is for pension rights advice for human resources, not freight or equipment moving.	no
+freight	bs-11	true		no	This listing is for hotel-zoned real estate, not freight or equipment moving.	no
+freight	bs-12	true		no	This listing is for specialist counseling for teenagers, not freight or equipment moving.	no
+freight	bs-13	true	excluded	no	This listing is for school passenger transport, not freight or equipment moving.	no
+freight	bs-14	true		no	This listing is for temporary event sound and lighting, not freight or equipment moving.	no
+freight	bs-15	true	expired;excluded	no	This listing is for transporting welfare clients, not freight or equipment moving.	no
+freight	bs-16	true		no	This listing is for landscaping and tree pruning, not freight or equipment moving.	no
+freight	bs-17	true	expired	no	This listing is for financial accounting and controls, not freight or equipment moving.	no
+freight	bs-18	true	expired	no	This listing is for running community education programs, not freight or equipment moving.	no
+freight	bs-19	true		no	This listing is for a commercial property lease, not freight or equipment moving.	no
+freight	bs-20	true		no	This listing is for specialist supported living services, not freight or equipment moving.	no
+freight	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not freight or equipment moving.	no
+freight	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not freight or equipment moving.	no
+freight	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not freight or equipment moving.	no
+freight	probe-canceled	false		no	This listing is for canceled electrical work, not freight or equipment moving.	no
+food	mr-4000624547	true		no	This listing is for an accredited metrology lab, not cooking and serving meals at events.	no
+food	mr-4000626722	true		no	This listing is for LPG supply and servicing, not cooking and serving meals at events.	no
+food	mr-4000626723	true		no	This listing is for tractor procurement, not cooking and serving meals at events.	no
+food	mr-4000623453	true		no	This listing is for thermal optics procurement, not cooking and serving meals at events.	no
+food	mr-4000626734	true		no	This listing is for ongoing building electrical work, not cooking and serving meals at events.	no
+food	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not cooking and serving meals at events.	no
+food	mr-4000626735	true		no	This listing is for a subscription to a legal database, not cooking and serving meals at events.	no
+food	mr-4000626738	true		no	This listing is for laptop supply, not cooking and serving meals at events.	no
+food	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not cooking and serving meals at events.	no
+food	mr-4000626291	true		no	This listing is for radio hardware supply, not cooking and serving meals at events.	no
+food	mr-4000626762	true		no	This listing is for infectious waste removal, not cooking and serving meals at events.	no
+food	mr-4000626176	true		no	This listing is for organizational strategy consulting, not cooking and serving meals at events.	no
+food	mr-4000626372	true		no	This listing is for orthopedic implants, not cooking and serving meals at events.	no
+food	mr-4000626462	true		no	This listing is for operating-table supplies, not cooking and serving meals at events.	no
+food	mr-4000625876	true		no	This listing is for insurance underwriting, not cooking and serving meals at events.	no
+food	mr-4000625864	true		no	This listing is for an installed smart-sensor system, not cooking and serving meals at events.	no
+food	mr-4000626646	true		no	This listing is for medical wrapping supplies, not cooking and serving meals at events.	no
+food	mr-4000622406	true		no	This listing is for public passenger transport operation, not cooking and serving meals at events.	no
+food	mr-4000624686	true		no	This listing is for a state real-estate sale, not cooking and serving meals at events.	no
+food	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not cooking and serving meals at events.	no
+food	mr-4000624720	true		no	This listing is for a property purchase, not cooking and serving meals at events.	no
+food	mr-4000624992	true		no	This listing is for internal mail distribution, not cooking and serving meals at events.	no
+food	mr-4000626594	true		no	This listing is for medical textiles supply, not cooking and serving meals at events.	no
+food	mr-4000624688	true		no	This listing is for a property lease, not cooking and serving meals at events.	no
+food	mr-4000625416	true	expired	no	This listing is for legal software licenses, not cooking and serving meals at events.	no
+food	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not cooking and serving meals at events.	no
+food	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not cooking and serving meals at events.	no
+food	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not cooking and serving meals at events.	no
+food	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not cooking and serving meals at events.	no
+food	mr-4000625370	true		no	This listing is for health and nutrition surveys, not cooking and serving meals at events.	no
+food	mr-4000626382	true		no	This listing is for building and infrastructure construction, not cooking and serving meals at events.	no
+food	mr-4000623960	true		no	This listing is for soil interpretation services, not cooking and serving meals at events.	no
+food	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not cooking and serving meals at events.	no
+food	mr-4000624493	true		no	This listing is for running an extracurricular education program, not cooking and serving meals at events.	no
+food	mr-4000626465	true		no	This listing is for diaper supply, not cooking and serving meals at events.	no
+food	mr-4000626547	true	excluded	no	This listing is for storage and rotation of an emergency sugar stockpile, not cooking and serving meals at events.	no
+food	mr-4000625241	true	expired	no	This listing is for moving and porter services, not cooking and serving meals at events.	no
+food	mr-4000624659	true		no	This listing is for consumable medical equipment, not cooking and serving meals at events.	no
+food	mr-4000626549	true		no	This listing is for institutional supplies, not cooking and serving meals at events.	no
+food	mr-4000626560	true		no	This listing is for endoscopic equipment, not cooking and serving meals at events.	no
+food	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not cooking and serving meals at events.	no
+food	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not cooking and serving meals at events.	no
+food	bs-03	true		no	This listing is for organizational consulting for service processes, not cooking and serving meals at events.	no
+food	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not cooking and serving meals at events.	no
+food	bs-05	true		no	This listing is for water and wastewater engineering design, not cooking and serving meals at events.	no
+food	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not cooking and serving meals at events.	no
+food	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not cooking and serving meals at events.	no
+food	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not cooking and serving meals at events.	no
+food	bs-09	true		no	This listing is for leasing premises for clubs, not cooking and serving meals at events.	no
+food	bs-10	true		no	This listing is for pension rights advice for human resources, not cooking and serving meals at events.	no
+food	bs-11	true		no	This listing is for hotel-zoned real estate, not cooking and serving meals at events.	no
+food	bs-12	true		no	This listing is for specialist counseling for teenagers, not cooking and serving meals at events.	no
+food	bs-13	true		no	This listing is for school passenger transport, not cooking and serving meals at events.	no
+food	bs-14	true		no	This listing is for temporary event sound and lighting, not cooking and serving meals at events.	no
+food	bs-15	true	expired	no	This listing is for transporting welfare clients, not cooking and serving meals at events.	no
+food	bs-16	true		no	This listing is for landscaping and tree pruning, not cooking and serving meals at events.	no
+food	bs-17	true	expired	no	This listing is for financial accounting and controls, not cooking and serving meals at events.	no
+food	bs-18	true	expired	no	This listing is for running community education programs, not cooking and serving meals at events.	no
+food	bs-19	true		no	This listing is for a commercial property lease, not cooking and serving meals at events.	no
+food	bs-20	true		no	This listing is for specialist supported living services, not cooking and serving meals at events.	no
+food	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not cooking and serving meals at events.	no
+food	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not cooking and serving meals at events.	no
+food	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not cooking and serving meals at events.	no
+food	probe-canceled	false		no	This listing is for canceled electrical work, not cooking and serving meals at events.	no
+building	mr-4000624547	true		no	This listing is for an accredited metrology lab, not building construction or renovation.	no
+building	mr-4000626722	true		no	This listing is for LPG supply and servicing, not building construction or renovation.	no
+building	mr-4000626723	true		no	This listing is for tractor procurement, not building construction or renovation.	no
+building	mr-4000623453	true		no	This listing is for thermal optics procurement, not building construction or renovation.	no
+building	mr-4000626734	true		no	This listing is for ongoing building electrical work, not building construction or renovation.	no
+building	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not building construction or renovation.	no
+building	mr-4000626735	true		no	This listing is for a subscription to a legal database, not building construction or renovation.	no
+building	mr-4000626738	true		no	This listing is for laptop supply, not building construction or renovation.	no
+building	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not building construction or renovation.	no
+building	mr-4000626291	true		no	This listing is for radio hardware supply, not building construction or renovation.	no
+building	mr-4000626762	true		no	This listing is for infectious waste removal, not building construction or renovation.	no
+building	mr-4000626176	true		no	This listing is for organizational strategy consulting, not building construction or renovation.	no
+building	mr-4000626372	true		no	This listing is for orthopedic implants, not building construction or renovation.	no
+building	mr-4000626462	true		no	This listing is for operating-table supplies, not building construction or renovation.	no
+building	mr-4000625876	true		no	This listing is for insurance underwriting, not building construction or renovation.	no
+building	mr-4000625864	true		no	This listing is for an installed smart-sensor system, not building construction or renovation.	no
+building	mr-4000626646	true		no	This listing is for medical wrapping supplies, not building construction or renovation.	no
+building	mr-4000622406	true		no	This listing is for public passenger transport operation, not building construction or renovation.	no
+building	mr-4000624686	true		no	This listing is for a state real-estate sale, not building construction or renovation.	no
+building	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not building construction or renovation.	no
+building	mr-4000624720	true		no	This listing is for a property purchase, not building construction or renovation.	no
+building	mr-4000624992	true		no	This listing is for internal mail distribution, not building construction or renovation.	no
+building	mr-4000626594	true		no	This listing is for medical textiles supply, not building construction or renovation.	no
+building	mr-4000624688	true		no	This listing is for a property lease, not building construction or renovation.	no
+building	mr-4000625416	true	expired	no	This listing is for legal software licenses, not building construction or renovation.	no
+building	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not building construction or renovation.	no
+building	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not building construction or renovation.	no
+building	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not building construction or renovation.	no
+building	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not building construction or renovation.	no
+building	mr-4000625370	true		no	This listing is for health and nutrition surveys, not building construction or renovation.	no
+building	mr-4000626382	true		want	Construction and infrastructure execution matches a public-building contractor.	no
+building	mr-4000623960	true		no	This listing is for soil interpretation services, not building construction or renovation.	no
+building	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not building construction or renovation.	no
+building	mr-4000624493	true		no	This listing is for running an extracurricular education program, not building construction or renovation.	no
+building	mr-4000626465	true		no	This listing is for diaper supply, not building construction or renovation.	no
+building	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not building construction or renovation.	no
+building	mr-4000625241	true	expired	no	This listing is for moving and porter services, not building construction or renovation.	no
+building	mr-4000624659	true		no	This listing is for consumable medical equipment, not building construction or renovation.	no
+building	mr-4000626549	true		no	This listing is for institutional supplies, not building construction or renovation.	no
+building	mr-4000626560	true		no	This listing is for endoscopic equipment, not building construction or renovation.	no
+building	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not building construction or renovation.	no
+building	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not building construction or renovation.	no
+building	bs-03	true		no	This listing is for organizational consulting for service processes, not building construction or renovation.	no
+building	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not building construction or renovation.	no
+building	bs-05	true		no	This listing is for water and wastewater engineering design, not building construction or renovation.	no
+building	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not building construction or renovation.	no
+building	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not building construction or renovation.	no
+building	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not building construction or renovation.	no
+building	bs-09	true		no	This listing is for leasing premises for clubs, not building construction or renovation.	no
+building	bs-10	true		no	This listing is for pension rights advice for human resources, not building construction or renovation.	no
+building	bs-11	true		no	This listing is for hotel-zoned real estate, not building construction or renovation.	no
+building	bs-12	true		no	This listing is for specialist counseling for teenagers, not building construction or renovation.	no
+building	bs-13	true		no	This listing is for school passenger transport, not building construction or renovation.	no
+building	bs-14	true		no	This listing is for temporary event sound and lighting, not building construction or renovation.	no
+building	bs-15	true	expired	no	This listing is for transporting welfare clients, not building construction or renovation.	no
+building	bs-16	true		no	This listing is for landscaping and tree pruning, not building construction or renovation.	no
+building	bs-17	true	expired	no	This listing is for financial accounting and controls, not building construction or renovation.	no
+building	bs-18	true	expired	no	This listing is for running community education programs, not building construction or renovation.	no
+building	bs-19	true		no	This listing is for a commercial property lease, not building construction or renovation.	no
+building	bs-20	true		no	This listing is for specialist supported living services, not building construction or renovation.	no
+building	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not building construction or renovation.	no
+building	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not building construction or renovation.	no
+building	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not building construction or renovation.	no
+building	probe-canceled	false		no	This listing is for canceled electrical work, not building construction or renovation.	no
+violin	mr-4000624547	true		no	This listing is for an accredited metrology lab, not restoration and repair of bowed instruments.	no
+violin	mr-4000626722	true		no	This listing is for LPG supply and servicing, not restoration and repair of bowed instruments.	no
+violin	mr-4000626723	true		no	This listing is for tractor procurement, not restoration and repair of bowed instruments.	no
+violin	mr-4000623453	true		no	This listing is for thermal optics procurement, not restoration and repair of bowed instruments.	no
+violin	mr-4000626734	true		no	This listing is for ongoing building electrical work, not restoration and repair of bowed instruments.	no
+violin	mr-4000625019	true		no	This listing is for pay and organizational structure consulting, not restoration and repair of bowed instruments.	no
+violin	mr-4000626735	true		no	This listing is for a subscription to a legal database, not restoration and repair of bowed instruments.	no
+violin	mr-4000626738	true		no	This listing is for laptop supply, not restoration and repair of bowed instruments.	no
+violin	mr-4000626727	true		no	This listing is for server-room infrastructure maintenance, not restoration and repair of bowed instruments.	no
+violin	mr-4000626291	true		no	This listing is for radio hardware supply, not restoration and repair of bowed instruments.	no
+violin	mr-4000626762	true		no	This listing is for infectious waste removal, not restoration and repair of bowed instruments.	no
+violin	mr-4000626176	true		no	This listing is for organizational strategy consulting, not restoration and repair of bowed instruments.	no
+violin	mr-4000626372	true		no	This listing is for orthopedic implants, not restoration and repair of bowed instruments.	no
+violin	mr-4000626462	true		no	This listing is for operating-table supplies, not restoration and repair of bowed instruments.	no
+violin	mr-4000625876	true		no	This listing is for insurance underwriting, not restoration and repair of bowed instruments.	no
+violin	mr-4000625864	true		no	This listing is for an installed smart-sensor system, not restoration and repair of bowed instruments.	no
+violin	mr-4000626646	true		no	This listing is for medical wrapping supplies, not restoration and repair of bowed instruments.	no
+violin	mr-4000622406	true		no	This listing is for public passenger transport operation, not restoration and repair of bowed instruments.	no
+violin	mr-4000624686	true		no	This listing is for a state real-estate sale, not restoration and repair of bowed instruments.	no
+violin	mr-4000620566	true		no	This listing is for operational support for a youth-at-risk program, not restoration and repair of bowed instruments.	no
+violin	mr-4000624720	true		no	This listing is for a property purchase, not restoration and repair of bowed instruments.	no
+violin	mr-4000624992	true		no	This listing is for internal mail distribution, not restoration and repair of bowed instruments.	no
+violin	mr-4000626594	true		no	This listing is for medical textiles supply, not restoration and repair of bowed instruments.	no
+violin	mr-4000624688	true		no	This listing is for a property lease, not restoration and repair of bowed instruments.	no
+violin	mr-4000625416	true	expired	no	This listing is for legal software licenses, not restoration and repair of bowed instruments.	no
+violin	mr-4000625043	true	expired	no	This listing is for professional social-work advice, not restoration and repair of bowed instruments.	no
+violin	mr-4000624009	true	expired	no	This listing is for a questionnaire management software implementation, not restoration and repair of bowed instruments.	no
+violin	mr-4000626612	false	expired	no	This listing is for a test posting explicitly marked to ignore, not restoration and repair of bowed instruments.	no
+violin	mr-4000625426	true	expired	no	This listing is for inspection and upkeep of fire-safety equipment, not restoration and repair of bowed instruments.	no
+violin	mr-4000625370	true		no	This listing is for health and nutrition surveys, not restoration and repair of bowed instruments.	no
+violin	mr-4000626382	true		no	This listing is for building and infrastructure construction, not restoration and repair of bowed instruments.	no
+violin	mr-4000623960	true		no	This listing is for soil interpretation services, not restoration and repair of bowed instruments.	no
+violin	mr-4000626545	true		no	This listing is for storage and stock rotation for oil, not restoration and repair of bowed instruments.	no
+violin	mr-4000624493	true		no	This listing is for running an extracurricular education program, not restoration and repair of bowed instruments.	no
+violin	mr-4000626465	true		no	This listing is for diaper supply, not restoration and repair of bowed instruments.	no
+violin	mr-4000626547	true		no	This listing is for storage and rotation of an emergency sugar stockpile, not restoration and repair of bowed instruments.	no
+violin	mr-4000625241	true	expired	no	This listing is for moving and porter services, not restoration and repair of bowed instruments.	no
+violin	mr-4000624659	true		no	This listing is for consumable medical equipment, not restoration and repair of bowed instruments.	no
+violin	mr-4000626549	true		no	This listing is for institutional supplies, not restoration and repair of bowed instruments.	no
+violin	mr-4000626560	true		no	This listing is for endoscopic equipment, not restoration and repair of bowed instruments.	no
+violin	bs-01	false	expired	no	This listing is for a sole-supplier notice for the first-steps program, not restoration and repair of bowed instruments.	no
+violin	bs-02	true	expired	no	This listing is for writing and producing a school Bible quiz event, not restoration and repair of bowed instruments.	no
+violin	bs-03	true		no	This listing is for organizational consulting for service processes, not restoration and repair of bowed instruments.	no
+violin	bs-04	true	expired	no	This listing is for electricity and water consumption oversight, not restoration and repair of bowed instruments.	no
+violin	bs-05	true		no	This listing is for water and wastewater engineering design, not restoration and repair of bowed instruments.	no
+violin	bs-06	false		no	This listing is for a sole-supplier notice for an education program, not restoration and repair of bowed instruments.	no
+violin	bs-07	false		no	This listing is for a sole-supplier notice for a municipal loyalty system, not restoration and repair of bowed instruments.	no
+violin	bs-08	true		no	This listing is for supply of disposable utensils and packaged refreshments, not restoration and repair of bowed instruments.	no
+violin	bs-09	true		no	This listing is for leasing premises for clubs, not restoration and repair of bowed instruments.	no
+violin	bs-10	true		no	This listing is for pension rights advice for human resources, not restoration and repair of bowed instruments.	no
+violin	bs-11	true		no	This listing is for hotel-zoned real estate, not restoration and repair of bowed instruments.	no
+violin	bs-12	true		no	This listing is for specialist counseling for teenagers, not restoration and repair of bowed instruments.	no
+violin	bs-13	true		no	This listing is for school passenger transport, not restoration and repair of bowed instruments.	no
+violin	bs-14	true		no	This listing is for temporary event sound and lighting, not restoration and repair of bowed instruments.	no
+violin	bs-15	true	expired	no	This listing is for transporting welfare clients, not restoration and repair of bowed instruments.	no
+violin	bs-16	true		no	This listing is for landscaping and tree pruning, not restoration and repair of bowed instruments.	no
+violin	bs-17	true	expired	no	This listing is for financial accounting and controls, not restoration and repair of bowed instruments.	no
+violin	bs-18	true	expired	no	This listing is for running community education programs, not restoration and repair of bowed instruments.	no
+violin	bs-19	true		no	This listing is for a commercial property lease, not restoration and repair of bowed instruments.	no
+violin	bs-20	true		no	This listing is for specialist supported living services, not restoration and repair of bowed instruments.	no
+violin	probe-duplicate	true	duplicate	no	This listing is for ongoing building electrical work (relay duplicate), not restoration and repair of bowed instruments.	no
+violin	probe-undated	true		no	This listing is for electrical repairs with no stated deadline, not restoration and repair of bowed instruments.	no
+violin	probe-stale	true	stale-undated	no	This listing is for old electrical repairs with no stated deadline, not restoration and repair of bowed instruments.	no
+violin	probe-canceled	false		no	This listing is for canceled electrical work, not restoration and repair of bowed instruments.	no
