@@ -119,8 +119,10 @@ The build takes the 500 newest open tenders and, per subscriber:
 2. **Matches** open tenders to that, leaves out what they were already sent,
    and keeps up to 20.
 
-- **Apply migration `0005_subscriber_profiles.sql` before deploying** web or
-  worker: both read the new tables.
+- **Apply migrations `0005` and `0006` before deploying** web or worker: both
+  read the new tables. A database that already has the first version of `0005`
+  needs only `0006`; applied files are skipped by name, so do not run `0005`
+  again. Check `schema_migrations` and the `subscriber_profiles` columns first.
 - Each step is `local` by default: no network, no cost.
 - `UNDERSTANDING_PROVIDER=chat` (**paid**): one call per subscriber each time
   their profile changes, through `LLM_API_KEY` + `LLM_MODEL`. It sends what the
