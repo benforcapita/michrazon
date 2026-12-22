@@ -78,6 +78,9 @@ const hm = (h: number, m: number) => h * 60 + m;
 export const TASK_WINDOWS = {
   ingest_datagov_beersheva: { id: 'ingest_datagov_beersheva', startMinuteOfDay: hm(5, 0), days: [] },
   ingest_mrgov_listing: { id: 'ingest_mrgov_listing', startMinuteOfDay: hm(5, 20), days: [] },
+  // One Apify Actor run per day (billed per run), in the ingest window before
+  // classify (06:00) and the digest build (07:00).
+  ingest_apify_gov_tenders: { id: 'ingest_apify_gov_tenders', startMinuteOfDay: hm(5, 30), days: [] },
   classify: { id: 'classify', startMinuteOfDay: hm(6, 0), days: [] },
   digest_build: { id: 'digest_build', startMinuteOfDay: hm(7, 0), days: SUNDAY_TO_THURSDAY },
   digest_send: { id: 'digest_send', startMinuteOfDay: hm(7, 30), days: SUNDAY_TO_THURSDAY },

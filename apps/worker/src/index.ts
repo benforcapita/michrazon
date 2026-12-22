@@ -22,6 +22,7 @@ import { ResendTransport, SuppressionAwareSender } from '@michrazon/mail';
 import { Pool } from 'pg';
 import { consoleLogger, type WorkerDeps } from './deps.ts';
 import { ChatCompletionsProvider } from './llmProvider.ts';
+import { buildApifyGovTendersAdapter } from './apifySource.ts';
 import { runWorkerCli } from './cli.ts';
 
 const DEFAULT_SOURCE_LIMITS: Record<SourceId, SourceHttpLimits> = {
@@ -112,6 +113,8 @@ export function buildWorkerDeps(env: Record<string, string | undefined>): {
     limits: DEFAULT_SOURCE_LIMITS,
   });
 
+  const apify = buildApifyGovTendersAdapter(cfg);
+
   const deps: WorkerDeps = {
     db,
     http,
@@ -136,6 +139,7 @@ export function buildWorkerDeps(env: Record<string, string | undefined>): {
             }),
           }
         : {}),
+      ...(apify ? { apify_gov_tenders: apify } : {}),
     },
     classifier: buildClassifier(cfg, fetchJson),
     sender,

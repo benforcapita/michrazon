@@ -252,6 +252,75 @@ describe('apify gov tenders through the ingest pipeline', () => {
   });
 });
 
+describe('tick: daily apify_gov_tenders ingest', () => {
+  const LIVE = JSON.parse(
+    readFileSync(join(__dirname, '../fixtures/apify/gov_tenders_items.live-shape.json'), 'utf8'),
+  ) as unknown[];
+  const at = new Date('2026-12-21T10:00:00Z');
+  // 2026-12-21 is a Monday; Jerusalem is +02:00 in winter.
+  const at0530 = new Date('2026-12-21T03:30:00Z'); // 05:30 JLM, Apify window
+  const at0545 = new Date('2026-12-21T03:45:00Z'); // still inside the window
+  const at0600 = new Date('2026-12-21T04:00:00Z'); // 06:00 JLM, classify
+  const at0500 = new Date('2026-12-21T03:00:00Z'); // 05:00 JLM, datagov only
+  const countingRunner = () => {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      runSyncGetItems: async () => {
+        calls += 1;
+        return LIVE;
+      },
+    };
+  };
+
+  it('runs once in the 05:30 Jerusalem ingest window, before classify', async () => {
+    const { deps, fake, alerts } = workerDeps({ now: () => at });
+    const r = countingRunner();
+    deps.adapters['apify_gov_tenders'] = new ApifyGovTendersAdapter({ runner: r });
+
+    expect(await runTick(deps, alerts, at0500)).toEqual([]);
+    expect(r.calls()).toBe(0);
+    expect(await runTick(deps, alerts, at0530)).toEqual(['ingest_apify_gov_tenders']);
+    expect(r.calls()).toBe(1);
+    expect([...fake.tenders.keys()].sort()).toEqual([
+      'apify_gov_tenders|4000800001',
+      'apify_gov_tenders|4000800002',
+    ]);
+    // a second tick inside the window is a no-op: one Actor run per day
+    await runTick(deps, alerts, at0545);
+    expect(r.calls()).toBe(1);
+    // classify runs at 06:00 without calling Apify again
+    expect(await runTick(deps, alerts, at0600)).toEqual(['classify']);
+    expect(r.calls()).toBe(1);
+    expect(alerts.alerts).toHaveLength(0);
+  });
+
+  it('never calls Apify while the sources row is disabled (kill switch)', async () => {
+    const { deps, fake } = workerDeps({ now: () => at });
+    fake.sources.set('apify_gov_tenders', sourceRow('apify_gov_tenders', false));
+    const r = countingRunner();
+    deps.adapters['apify_gov_tenders'] = new ApifyGovTendersAdapter({ runner: r });
+    await runTick(deps, new MemoryAlertSink(), at0530);
+    expect(r.calls()).toBe(0);
+    expect(fake.tenders.size).toBe(0);
+    expect(fake.runs).toHaveLength(0);
+  });
+
+  it('schedules nothing when there is no Apify adapter (APIFY_TOKEN unset)', async () => {
+    const { deps } = workerDeps({ now: () => at });
+    expect(await runTick(deps, new MemoryAlertSink(), at0530)).toEqual([]);
+  });
+
+  it('leaves datagov_beersheva on its own 05:00 window', async () => {
+    const { deps } = workerDeps({ now: () => at });
+    deps.adapters['datagov_beersheva'] = adapterWith([]);
+    const r = countingRunner();
+    deps.adapters['apify_gov_tenders'] = new ApifyGovTendersAdapter({ runner: r });
+    expect(await runTick(deps, new MemoryAlertSink(), at0500)).toEqual(['ingest_datagov_beersheva']);
+    expect(r.calls()).toBe(0);
+  });
+});
+
 describe('digest build: cross-source dedup', () => {
   it('puts one item in the digest when mr.gov.il and Apify carry the same tender', async () => {
     const at = new Date('2026-12-21T05:10:00Z'); // Mon 07:10 Jerusalem

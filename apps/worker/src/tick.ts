@@ -34,6 +34,10 @@ export async function runTickReport(deps: WorkerDeps, alerts: AlertSink, now: Da
   if (datagov) await maybe('ingest_datagov_beersheva', () => runIngest(deps, datagov));
   const mrgov = deps.adapters['mrgov_listing'];
   if (mrgov) await maybe('ingest_mrgov_listing', () => runIngest(deps, mrgov));
+  // Present only when APIFY_TOKEN is set (buildApifyGovTendersAdapter); runIngest
+  // still skips it while its sources row is disabled.
+  const apify = deps.adapters['apify_gov_tenders'];
+  if (apify) await maybe('ingest_apify_gov_tenders', () => runIngest(deps, apify));
   await maybe('classify', () => runClassify(deps));
   await maybe('digest_build', () => runDigestBuild(deps));
   await maybe('digest_send', () => runDigestSend(deps));

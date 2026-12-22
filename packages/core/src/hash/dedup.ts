@@ -31,15 +31,31 @@ export function tenderContentHash(fields: {
   return contentHash(subset);
 }
 
+/**
+ * `published_at` as YYYY-MM-DD, or '' when unknown. The type says string, but
+ * node-postgres returns a `date` column as a Date (local midnight, no type
+ * parser is registered), so a Date is read by its local calendar day and an
+ * invalid Date or any other value counts as unknown. Never throws.
+ */
+export function publishedDay(value: unknown): string {
+  if (typeof value === 'string') return value.trim().slice(0, 10);
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+  }
+  return '';
+}
+
 /** Secondary cross-source dedup key: normalize(title)+publisher+published_at. */
 export function secondaryDedupKey(input: {
   title: string;
   publisher?: string | null;
-  published_at?: string | null;
+  published_at?: string | Date | null;
 }): string {
   const title = normalizeWhitespace(input.title).toLowerCase();
   const publisher = normalizeWhitespace(input.publisher ?? '').toLowerCase();
-  const published = (input.published_at ?? '').slice(0, 10);
+  const published = publishedDay(input.published_at);
   return contentHash({ title, publisher, published });
 }
 
@@ -47,7 +63,7 @@ export interface DedupedTenderLike {
   source_id: string;
   title: string;
   publisher?: string | null;
-  published_at?: string | null;
+  published_at?: string | Date | null;
 }
 
 /**
@@ -70,13 +86,20 @@ const sourceRank = (id: string): number => {
   return i === -1 ? SOURCE_PREFERENCE.length : i;
 };
 
-/** Official URL with case-insensitive host, no fragment, no trailing slash. */
+/**
+ * Official URL as a comparison key: http and https count as the same page
+ * (both become https), a leading `www.` is dropped, the host is lowercased,
+ * and the fragment and trailing slashes go. Other schemes keep their own.
+ */
 export function canonicalOfficialUrl(raw: string): string {
   try {
     const u = new URL(raw);
     u.hash = '';
     const path = u.pathname.replace(/\/+$/, '');
-    return `${u.protocol}//${u.host.toLowerCase()}${path}${u.search}`;
+    const web = u.protocol === 'http:' || u.protocol === 'https:';
+    const scheme = web ? 'https:' : u.protocol;
+    const host = web ? u.host.toLowerCase().replace(/^www\./, '') : u.host.toLowerCase();
+    return `${scheme}//${host}${path}${u.search}`;
   } catch {
     return raw.trim();
   }
@@ -100,7 +123,7 @@ export function dedupeAcrossSources<
     source_id: string;
     title: string;
     publisher?: string | null;
-    published_at?: string | null;
+    published_at?: string | Date | null;
     official_url: string;
   },
 >(items: readonly T[]): CrossSourceDedupResult<T> {
@@ -109,7 +132,7 @@ export function dedupeAcrossSources<
   const byKey = new Map<string, number>();
   for (const item of items) {
     const keys = [`url:${canonicalOfficialUrl(item.official_url)}`];
-    if (item.published_at) keys.push(`facts:${secondaryDedupKey(item)}`);
+    if (publishedDay(item.published_at)) keys.push(`facts:${secondaryDedupKey(item)}`);
     const hit = keys.map((k) => byKey.get(k)).find((i) => i !== undefined);
     if (hit === undefined || slots[hit]!.source_id === item.source_id) {
       const idx = slots.push(item) - 1;
