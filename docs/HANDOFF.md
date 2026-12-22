@@ -1,14 +1,34 @@
-# Where we left off (2026-12-22)
+# Where we left off (2026-12-22, 15:20 Israel time)
 
-**The new version is built and tested, and is waiting in
-[PR #10](https://github.com/benforcapita/michrazon/pull/10)
-(`feat/personal-tender-lists`). It is not merged and not deployed. Migration
-`0006` has not been applied to production.**
+**The new version is live.** [PR #10](https://github.com/benforcapita/michrazon/pull/10)
+was merged at 12:50 Israel time (`f5412a2` on `main`), and Railway deployed the
+website and the daily email worker. The home page and the public pages respond.
 
-Merging to `main` deploys the website and the daily email worker together, so
-do not merge before the gates below are closed.
+**Not confirmed: whether migration `0006` was applied to production.** The live
+code needs it. Without it, signups that include a profile, the preferences page
+and the 07:00 digest build all fail, so no daily email goes out. The first
+build with the new version is on Wednesday 2026-12-23 at 07:00.
 
-## What the branch does
+## Next step, before Wednesday 07:00
+
+Run [ops/0006/3-postcheck.sql](ops/0006/3-postcheck.sql) on production. It is
+read-only.
+
+- **All 8 rows say `ok = true`:** `0006` is in place. Continue with the checks
+  below.
+- **It says `subscriber_understandings` does not exist:** `0006` is missing.
+  1. Run `1-preflight.sql` (read-only). Every row must say `ok = true`, and the
+     username in `DB_URL_WEB` and `DB_URL_WORKER` must be the owner in row 6.
+  2. With Ben's approval, run `2-apply.sql` as one block, without adding
+     `BEGIN`/`COMMIT`. It is all-or-nothing and records the migration. Avoid
+     the minutes around :00 and :30. Never run `0005` again.
+  3. Run `3-postcheck.sql` again.
+- **Anything else:** stop and look; do not repair by hand. Redeploying the
+  previous release (`506b034`) is safe ([RUNBOOK](RUNBOOK.md), "Rolling back").
+
+Do not run `4-undo.sql` while the new version is live.
+
+## What the new version does
 
 - Matches tenders to each subscriber's own profession, not only software,
   digital and AI (decisions: [HLD §19](design/HLD.md)).
@@ -22,37 +42,18 @@ do not merge before the gates below are closed.
 - Rolling back to the previous release is safe ([RUNBOOK](RUNBOOK.md),
   "Rolling back").
 
-## Gates before merging
+## Checks that were still open when it was merged
 
-1. **Database.** Production is reported to have the original `0005`. Apply only
-   `0006`, never `0005` again, with the files in [ops/0006](ops/0006):
-   1. Run `1-preflight.sql` (read-only). Every row must say `ok = true`.
-   2. Check that the username in `DB_URL_WEB` and `DB_URL_WORKER` is the owner
-      shown in row 6.
-   3. With Ben's approval, run `2-apply.sql` as one block, without adding
-      `BEGIN`/`COMMIT`. It is all-or-nothing and records the migration.
-   4. Run `3-postcheck.sql` (read-only). Every row must say `ok = true`.
-
-   Avoid 07:00-09:00 Israel time and the minutes around :00 and :30. On any
-   error nothing has changed: stop and look, do not repair by hand.
-   `4-undo.sql` is only for before the new version is deployed.
-2. **TypeSafe.** Confirm that up to 50 classifications a day are free on the
-   current plan. Open tenders are classified again after the deploy.
-3. **Resend.** In the account that owns the sending domain, confirm that the
+1. **TypeSafe.** Confirm that up to 50 classifications a day are free on the
+   current plan. Open tenders are being classified again from 06:00 on Wednesday.
+2. **Resend.** In the account that owns the sending domain, confirm that the
    domain is verified and that open and click tracking are off.
-4. **Settings.** Confirm that every variable the RUNBOOK lists for `web` and
+3. **Settings.** Confirm that every variable the RUNBOOK lists for `web` and
    `worker` is set, webhook secret included. Leave `UNDERSTANDING_PROVIDER` and
    `MATCHER_PROVIDER` unset, and `APIFY_TENDERS_MAX_RESULTS` unset or at most 40.
-
-**Next step: run `1-preflight.sql` and review its 8 rows.**
-
-## Deploying, once approved
-
-1. Merge PR #10 on a Thursday after 09:00 Israel time. No daily email goes out
-   until Sunday, which leaves time to check.
-2. Check the home page, a signup with your own address, preferences and
-   unsubscribe.
-3. On Sunday, check the 07:00 digest build before the 07:30 send.
+4. **The site.** Once `0006` is confirmed: a signup with your own address and a
+   profession, preferences, unsubscribe.
+5. **Wednesday morning.** Check the 07:00 digest build before the 07:30 send.
 
 ## Still open
 
@@ -63,11 +64,13 @@ do not merge before the gates below are closed.
   business descriptions.
 - `pnpm audit` reports known advisories in `postcss` (through Next.js) and in
   `zod` 3; both are already on `main`. Fixing `zod` needs version 4.
-- `LLM_BASE_URL` is not supported on this branch (PRO-805 was never merged).
+- `LLM_BASE_URL` is not supported (PRO-805 was never merged).
   Chat needs an OpenAI key and an OpenAI model name.
 
 ## Working locally
 
+- This note and `ops/0006` are on `feat/personal-tender-lists`, added after the
+  merge. Bringing them to `main` redeploys both services.
 - `pnpm dev:local` serves the site at http://localhost:3210 with a throwaway
   database. Mail is printed, never sent.
 - CI runs lint, typecheck, builds, tests, `pnpm dryrun:local` and the guards.
