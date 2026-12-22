@@ -14,8 +14,9 @@ build with the new version is on Wednesday 2026-12-23 at 07:00.
 Run [ops/0006/3-postcheck.sql](ops/0006/3-postcheck.sql) on production. It is
 read-only.
 
-- **All 8 rows say `ok = true`:** `0006` is in place. Continue with the checks
-  below.
+- **Rows 1-7 say `ok = true`:** `0006` is in place. Continue with the checks
+  below. Row 8 ("tables are empty") may be `false` once someone has signed up
+  with a profile; that is fine.
 - **It says `subscriber_understandings` does not exist:** `0006` is missing.
   1. Run `1-preflight.sql` (read-only). Every row must say `ok = true`, and the
      username in `DB_URL_WEB` and `DB_URL_WORKER` must be the owner in row 6.
