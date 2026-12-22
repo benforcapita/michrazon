@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { classificationKey } from '@michrazon/core';
 import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter, SourceRow } from '@michrazon/core';
 import { ApifyError, ApifyGovTendersAdapter, MrGovListingAdapter } from '@michrazon/adapters';
 import { readFileSync } from 'node:fs';
@@ -41,7 +42,7 @@ const GOOD_LLM: LlmProvider = {
   async complete() {
     return {
       text: JSON.stringify({
-        is_relevant: true, confidence: 0.95, category: 'software_dev',
+        is_relevant: true, confidence: 0.95, category: 'software_it',
         summary_he: 'מכרז רלוונטי.', facts_used: ['title'], uncertain: false,
       }),
       inputTokens: 10, outputTokens: 5, modelId: 'mock',
@@ -392,7 +393,7 @@ const JEV_OK = {
   model: 'jev-test',
   answers: {
     relevance: { type: 'choice', choice: 'relevant', confidence: 0.9 },
-    category: { type: 'choice', choice: 'software_dev', confidence: 0.9 },
+    category: { type: 'choice', choice: 'software_it', confidence: 0.9 },
   },
   usage: { input_tokens: 10, output_tokens: 5 },
 };
@@ -535,12 +536,12 @@ describe('expired tenders (first live Beersheva run)', () => {
     for (const t of fake.tenders.values()) {
       await fake.db.insertClassification({
         tender_id: t.id,
-        input_hash: t.content_hash,
+        input_hash: classificationKey(t.content_hash),
         model_id: 'mock',
-        prompt_version: 'v1',
+        prompt_version: 'v2',
         is_relevant: true,
         confidence: 0.95,
-        category: 'software_dev',
+        category: 'software_it',
         summary_he: null,
         facts_used: ['title'],
         uncertain: false,

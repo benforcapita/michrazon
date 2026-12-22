@@ -1,5 +1,32 @@
-import { landingPage } from '../src/lib/handlers';
+import { SignupForm } from '../src/components/SignupForm';
 
 export default function Home() {
-  return <div dangerouslySetInnerHTML={{ __html: landingPage() }} />;
+  return (
+    <main>
+      <SignupForm />
+      <section className="wrap facts">
+        <div>
+          <h2>מה קורה אחרי ההרשמה</h2>
+          <ol>
+            <li>מגיע מייל אחד עם קישור לאישור הכתובת.</li>
+            <li>
+              בימים א׳ עד ה׳ בבוקר נשלחת רשימה של מכרזים פתוחים, עם מועד ההגשה וקישור לעמוד הרשמי.
+            </li>
+            <li>בכל מייל יש קישור לעדכון ההעדפות וקישור להסרה.</li>
+          </ol>
+        </div>
+        <div>
+          <h2>אילו מכרזים נכללים</h2>
+          <p>
+            בתקופת ההרצה אנחנו עובדים עם שני מקורות: מכרזים של משרדי הממשלה מתוך mr.gov.il, ומכרזי
+            עיריית באר שבע מתוך data.gov.il. קודם נכנסים המכרזים החדשים ביותר.
+          </p>
+          <p>
+            זה עוד לא כל המכרזים בישראל. מכרזים של עיריות אחרות, כולל תל אביב וירושלים, ושל חברות
+            ממשלתיות לא נכללים כרגע.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
 }

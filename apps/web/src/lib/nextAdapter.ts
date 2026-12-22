@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import type { HandlerRequest, HandlerResult } from './http';
 import type { WebDeps } from './handlers';
+import { formBody } from './profileForm';
 
 async function parseBody(req: NextRequest): Promise<Record<string, unknown> | undefined> {
   const ct = req.headers.get('content-type') ?? '';
@@ -13,10 +14,7 @@ async function parseBody(req: NextRequest): Promise<Record<string, unknown> | un
     }
   }
   if (ct.includes('form')) {
-    const form = await req.formData();
-    const body: Record<string, unknown> = {};
-    for (const [k, v] of form.entries()) body[k] = typeof v === 'string' ? v : v.name;
-    return body;
+    return formBody((await req.formData()).entries());
   }
   return undefined;
 }
@@ -45,10 +43,28 @@ export function toResponse(result: HandlerResult): NextResponse {
   return NextResponse.json(result.body, { status: result.status, headers });
 }
 
+/**
+ * A page navigation (form submitted without our script). Mail providers' RFC
+ * 8058 one-click POSTs are forms too, and must never be redirected.
+ */
+const isBrowserForm = (req: NextRequest, request: HandlerRequest): boolean =>
+  (req.headers.get('content-type') ?? '').includes('form') &&
+  (req.headers.get('accept') ?? '').includes('text/html') &&
+  request.body?.['List-Unsubscribe'] === undefined;
+
 export function route(
   handler: (req: HandlerRequest, deps: WebDeps) => Promise<HandlerResult>,
   getDeps: () => WebDeps,
 ) {
-  return async (req: NextRequest): Promise<NextResponse> =>
-    toResponse(await handler(await toHandlerRequest(req), getDeps()));
+  return async (req: NextRequest): Promise<NextResponse> => {
+    const request = await toHandlerRequest(req);
+    if (!isBrowserForm(req, request)) return toResponse(await handler(request, getDeps()));
+    let page: string | undefined;
+    try {
+      page = (await handler(request, getDeps())).page;
+    } catch (e) {
+      console.error('form submission failed', e instanceof Error ? e.message : String(e));
+    }
+    return new NextResponse(null, { status: 303, headers: { location: page ?? '/done/problem' } });
+  };
 }

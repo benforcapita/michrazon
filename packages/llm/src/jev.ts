@@ -1,3 +1,4 @@
+import { FIELD_LABELS_HE } from '@michrazon/core';
 import { z } from 'zod';
 import { postCheck, type ClassificationOutcome } from './classifier.ts';
 import { buildUserPrompt } from './prompt.ts';
@@ -111,28 +112,19 @@ function messageOf(value: unknown): string | undefined {
   return undefined;
 }
 
-// Relevance + category criteria mirror SYSTEM_PROMPT's domain definition.
-const RELEVANCE_INSTRUCTIONS =
-  'האם המכרז רלוונטי לספקי תוכנה, דיגיטל ו-AI (בתי תוכנה קטנים, סוכנויות, פרילנסרים)?';
+// Same meaning as SYSTEM_PROMPT: is it open to bids, and which field is it.
+const RELEVANCE_INSTRUCTIONS = 'האם זו הזמנה פתוחה לספקים להגיש הצעה, בכל תחום עבודה?';
 
 const RELEVANCE_CRITERIA = {
-  relevant:
-    'פיתוח תוכנה, אתרים ואפליקציות, תשתיות ענן ו-DevOps, אבטחת מידע דיגיטלית, נתונים ו-BI, AI/ML ואוטומציה, UX/UI ושיווק דיגיטלי, שירותי IT והטמעת מערכות',
-  not_relevant: 'חומרה בלבד, בנייה, ציוד משרדי, שירותי כוח אדם כלליים, או כל מכרז אחר מחוץ לתחום',
+  relevant: 'מכרז או בקשה להצעות שעסק יכול להגיש להם הצעה, בכל תחום',
+  not_relevant: 'הודעה שאי אפשר להגיש לה הצעה: ביטול, תוצאות, זכייה או פטור ממכרז',
 } as const;
 
-const CATEGORY_INSTRUCTIONS = 'מהי הקטגוריה המתאימה ביותר למכרז?';
+const CATEGORY_INSTRUCTIONS = 'מהו תחום העבודה העיקרי במכרז?';
 
 const CATEGORY_CRITERIA: Record<(typeof CATEGORY_ENUM)[number], string> = {
-  software_dev: 'פיתוח תוכנה, מערכות מידע, התאמות ופיתוח מודולים',
-  web_mobile: 'אתרים, פורטלים ואפליקציות מובייל',
-  cloud_devops: 'תשתיות ענן, DevOps, שרתים ותשתיות IT',
-  security: 'אבטחת מידע דיגיטלית וסייבר',
-  data_bi: 'נתונים, BI, ETL, דשבורדים ואנליטיקה',
-  ai_ml_automation: 'בינה מלאכותית, למידת מכונה, NLP ואוטומציה של תהליכים',
-  ux_marketing_digital: 'UX/UI, עיצוב, שיווק דיגיטלי ותוכן',
-  it_services: 'שירותי IT, הטמעת מערכות, רישוי תוכנה ותמיכה טכנית',
-  other_not_relevant: 'כל שאר — מכרזים מחוץ לתחומי התוכנה והדיגיטל',
+  ...FIELD_LABELS_HE,
+  other: 'תחום אחר או לא ברור',
 };
 
 export function buildJevQuestions(): Record<string, unknown> {
@@ -209,10 +201,15 @@ export class JevClassifier implements TenderClassifier {
     const isRelevant = relevance.choice === 'relevant';
     const confidence = clamp01(relevance.confidence);
 
-    let category: ClassificationResult['category'] = 'other_not_relevant';
+    let category: ClassificationResult['category'] = 'other';
     if (isRelevant) {
       const cat = choiceAnswerSchema.safeParse(body.answers['category']);
-      if (cat.success && (CATEGORY_ENUM as readonly string[]).includes(cat.data.choice)) {
+      // A field the model is unsure of is worse than none: it steers personal lists.
+      if (
+        cat.success &&
+        cat.data.confidence >= this.minConfidence &&
+        (CATEGORY_ENUM as readonly string[]).includes(cat.data.choice)
+      ) {
         category = cat.data.choice as ClassificationResult['category'];
       }
     }

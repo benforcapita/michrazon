@@ -38,7 +38,7 @@ const INPUT: ClassificationInput = {
 const GOOD = JSON.stringify({
   is_relevant: true,
   confidence: 0.9,
-  category: 'software_dev',
+  category: 'software_it',
   summary_he: 'מכרז לפיתוח מערכת ניהול תשתיות עבור עיריית באר שבע.',
   facts_used: ['title', 'publisher'],
   uncertain: false,
@@ -49,7 +49,7 @@ describe('classifyTender', () => {
     const { provider, calls } = mockProvider(() => GOOD);
     const out = await classifyTender(provider, INPUT);
     expect(out.status).toBe('ok');
-    expect(out.result?.category).toBe('software_dev');
+    expect(out.result?.category).toBe('software_it');
     expect(out.attempts).toBe(1);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.temperature).toBe(0);
@@ -130,7 +130,7 @@ describe('prompt builder', () => {
   });
 
   it('is versioned', () => {
-    expect(PROMPT_VERSION).toBe('v1');
+    expect(PROMPT_VERSION).toBe('v2');
   });
 });
 

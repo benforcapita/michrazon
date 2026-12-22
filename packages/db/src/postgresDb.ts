@@ -2,6 +2,8 @@
 // SQL lives in the codebase.
 
 import type { Pool, PoolClient } from 'pg';
+import { classificationKey } from '@michrazon/core/db';
+import { EMPTY_PROFILE, UNDATED_OPEN_DAYS } from '@michrazon/core/match';
 import type {
   ConsentEvent,
   Db,
@@ -10,15 +12,20 @@ import type {
   DigestEligibleItem,
   DigestItemRow,
   DigestRow,
+  OpenTender,
+  StoredUnderstanding,
   PipelineRunRow,
   PlanType,
   RunKind,
   RunStatus,
   SourceRow,
+  SubscriberMatchRow,
+  SubscriberProfile,
   SubscriberRow,
   SubscriberStatus,
   SuppressionReason,
   TenderClassificationRow,
+  TenderMatch,
   TenderRow,
   UpsertTenderInput,
   UpsertTenderOutcome,
@@ -27,7 +34,11 @@ import type {
 type Queryable = Pick<Pool | PoolClient, 'query'>;
 
 export class PostgresDb implements Db {
-  constructor(private readonly q: Queryable) {}
+  private readonly q: Queryable;
+
+  constructor(q: Queryable) {
+    this.q = q;
+  }
 
   static fromPool(pool: Pool): PostgresDb {
     return new PostgresDb(pool);
@@ -137,6 +148,71 @@ export class PostgresDb implements Db {
 
   async updateSubscriberKeywords(id: string, keywords: string[]): Promise<void> {
     await this.q.query('update subscribers set keywords = $2::text[] where id = $1', [id, keywords]);
+  }
+
+  async getSubscriberProfile(id: string): Promise<SubscriberProfile | null> {
+    const r = await this.q.query<{ keywords: string[]; profile: Partial<SubscriberProfile> | null }>(
+      `select s.keywords, case when p.subscriber_id is null then null else
+         json_build_object(
+           'profession', p.profession, 'business_type', p.business_type, 'about', p.about, 'looking_for', p.looking_for,
+           'fields', p.fields, 'exclude_keywords', p.exclude_keywords,
+           'preferred_publishers', p.preferred_publishers, 'min_lead_days', p.min_lead_days)
+         end as profile
+       from subscribers s left join subscriber_profiles p on p.subscriber_id = s.id
+       where s.id = $1`,
+      [id],
+    );
+    const row = r.rows[0];
+    return row ? { ...EMPTY_PROFILE, ...row.profile, keywords: row.keywords } : null;
+  }
+
+  async saveSubscriberProfile(id: string, p: SubscriberProfile): Promise<void> {
+    await this.q.query(
+      `with k as (update subscribers set keywords = $2::text[] where id = $1)
+       insert into subscriber_profiles(subscriber_id, profession, business_type, about, looking_for,
+         fields, exclude_keywords, preferred_publishers, min_lead_days)
+       values ($1,$3,$4,$5,$6,$7::text[],$8::text[],$9::text[],$10)
+       on conflict (subscriber_id) do update set
+         profession = excluded.profession, business_type = excluded.business_type, about = excluded.about,
+         looking_for = excluded.looking_for, fields = excluded.fields,
+         exclude_keywords = excluded.exclude_keywords,
+         preferred_publishers = excluded.preferred_publishers,
+         min_lead_days = excluded.min_lead_days, updated_at = now()`,
+      [
+        id,
+        p.keywords,
+        p.profession,
+        p.business_type,
+        p.about,
+        p.looking_for,
+        p.fields,
+        p.exclude_keywords,
+        p.preferred_publishers,
+        p.min_lead_days,
+      ],
+    );
+  }
+
+  async getUnderstanding(subscriberId: string): Promise<StoredUnderstanding | null> {
+    const r = await this.q.query<StoredUnderstanding>(
+      `select profile_hash, source, profession, summary, fields, terms, avoid_terms
+       from subscriber_understandings where subscriber_id = $1`,
+      [subscriberId],
+    );
+    return r.rows[0] ?? null;
+  }
+
+  async saveUnderstanding(subscriberId: string, u: StoredUnderstanding): Promise<void> {
+    await this.q.query(
+      `insert into subscriber_understandings(subscriber_id, profile_hash, source, profession,
+         summary, fields, terms, avoid_terms)
+       values ($1,$2,$3,$4,$5,$6::text[],$7::text[],$8::text[])
+       on conflict (subscriber_id) do update set
+         profile_hash = excluded.profile_hash, source = excluded.source,
+         profession = excluded.profession, summary = excluded.summary, fields = excluded.fields,
+         terms = excluded.terms, avoid_terms = excluded.avoid_terms, created_at = now()`,
+      [subscriberId, u.profile_hash, u.source, u.profession, u.summary, u.fields, u.terms, u.avoid_terms],
+    );
   }
 
   async appendConsent(input: {
@@ -291,12 +367,29 @@ export class PostgresDb implements Db {
          and (t.submission_deadline is null or t.submission_deadline >= $2)
          and not exists (
            select 1 from tender_classifications c
-           where c.tender_id = t.id and c.input_hash = t.content_hash and c.status = 'ok')
-       order by t.submission_deadline asc nulls last,
-                t.published_at desc nulls last,
+           where c.tender_id = t.id and c.input_hash = $3::text || t.content_hash and c.status = 'ok')
+       order by t.published_at desc nulls last,
+                t.submission_deadline asc nulls last,
                 t.first_seen_at
        limit $1`,
-      [limit, asOf],
+      [limit, asOf, classificationKey('')],
+    );
+    return r.rows;
+  }
+
+  async listOpenTenders(asOf: Date, limit: number): Promise<OpenTender[]> {
+    const r = await this.q.query<OpenTender>(
+      `select row_to_json(t.*) as tender, row_to_json(c.*) as classification
+       from tenders t
+       left join tender_classifications c
+         on c.tender_id = t.id and c.input_hash = $4::text || t.content_hash and c.status = 'ok'
+       where t.retired_at is null
+         and (t.submission_deadline >= $1
+              or (t.submission_deadline is null
+                  and coalesce(t.published_at, t.first_seen_at::date) >= $1::timestamptz - make_interval(days => $3)))
+       order by coalesce(t.published_at, t.first_seen_at::date) desc, t.first_seen_at desc, t.id
+       limit $2`,
+      [asOf, limit, UNDATED_OPEN_DAYS, classificationKey('')],
     );
     return r.rows;
   }
@@ -317,7 +410,15 @@ export class PostgresDb implements Db {
       `insert into tender_classifications(
          tender_id, input_hash, model_id, prompt_version, is_relevant, confidence,
          category, summary_he, facts_used, uncertain, status, input_tokens, output_tokens)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11,$12,$13) returning *`,
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10,$11,$12,$13)
+       on conflict (tender_id, input_hash, prompt_version) do update set
+         model_id = excluded.model_id, is_relevant = excluded.is_relevant,
+         confidence = excluded.confidence, category = excluded.category,
+         summary_he = excluded.summary_he, facts_used = excluded.facts_used,
+         uncertain = excluded.uncertain, status = excluded.status,
+         input_tokens = excluded.input_tokens, output_tokens = excluded.output_tokens,
+         created_at = now()
+       returning *`,
       [
         row.tender_id,
         row.input_hash,
@@ -359,15 +460,14 @@ export class PostgresDb implements Db {
          row_to_json(c.*) as classification
        from tenders t
        join tender_classifications c
-         on c.tender_id = t.id and c.input_hash = t.content_hash
+         on c.tender_id = t.id and c.input_hash = $4::text || t.content_hash and c.status = 'ok'
        where t.id = any($1::uuid[])
-         and c.status = 'ok'
          and c.is_relevant
          and not c.uncertain
          and c.confidence >= $2
          and (t.submission_deadline is null or t.submission_deadline >= $3)
        order by c.confidence desc`,
-      [tenderIds, threshold, asOf],
+      [tenderIds, threshold, asOf, classificationKey('')],
     );
     return r.rows;
   }
@@ -422,6 +522,91 @@ export class PostgresDb implements Db {
                      where v.digest_id = g.id and v.status = 'sent')`,
     );
     return r.rows[0]?.d ?? null;
+  }
+
+  // ---- personal lists ----
+  async listMatchVerdicts(subscriberId: string, tenderIds: string[]): Promise<SubscriberMatchRow[]> {
+    const r = await this.q.query<SubscriberMatchRow>(
+      `select tender_id, tender_hash, profile_hash, matcher_id, is_match, score::float8 as score, reasons
+       from subscriber_matches where subscriber_id = $1 and tender_id = any($2::uuid[])`,
+      [subscriberId, tenderIds],
+    );
+    return r.rows;
+  }
+
+  async saveMatchVerdicts(subscriberId: string, rows: SubscriberMatchRow[]): Promise<void> {
+    for (const row of rows) {
+      await this.q.query(
+        `insert into subscriber_matches(subscriber_id, tender_id, tender_hash, profile_hash,
+           matcher_id, is_match, score, reasons)
+         values ($1,$2,$3,$4,$5,$6,$7,$8::text[])
+         on conflict (subscriber_id, tender_id) do update set
+           tender_hash = excluded.tender_hash, profile_hash = excluded.profile_hash,
+           matcher_id = excluded.matcher_id, is_match = excluded.is_match,
+           score = excluded.score, reasons = excluded.reasons, evaluated_at = now()`,
+        [
+          subscriberId,
+          row.tender_id,
+          row.tender_hash,
+          row.profile_hash,
+          row.matcher_id,
+          row.is_match,
+          row.score,
+          row.reasons,
+        ],
+      );
+    }
+  }
+
+  async listTendersSentTo(
+    subscriberId: string,
+  ): Promise<Pick<TenderRow, 'id' | 'source_id' | 'official_url'>[]> {
+    const r = await this.q.query<Pick<TenderRow, 'id' | 'source_id' | 'official_url'>>(
+      `with sent as (
+         select digest_id from digest_deliveries where subscriber_id = $1 and status = 'sent'),
+       personal as (
+         select digest_id, tender_id from subscriber_digest_items
+         where subscriber_id = $1 and digest_id in (select digest_id from sent))
+       select t.id, t.source_id, t.official_url from tenders t where t.id in (
+         select tender_id from personal
+         union
+         select tender_id from digest_items
+         where digest_id in (select digest_id from sent)
+           and digest_id not in (select digest_id from personal))`,
+      [subscriberId],
+    );
+    return r.rows;
+  }
+
+  async replaceSubscriberDigestItems(
+    digestId: string,
+    subscriberId: string,
+    items: TenderMatch[],
+  ): Promise<void> {
+    await this.q.query(
+      'delete from subscriber_digest_items where digest_id = $1 and subscriber_id = $2',
+      [digestId, subscriberId],
+    );
+    for (const [position, item] of items.entries()) {
+      await this.q.query(
+        `insert into subscriber_digest_items(digest_id, subscriber_id, tender_id, position, score, reasons)
+         values ($1,$2,$3,$4,$5,$6::text[])`,
+        [digestId, subscriberId, item.tender_id, position, item.score, item.reasons],
+      );
+    }
+  }
+
+  async getSubscriberDigestItems(
+    digestId: string,
+    subscriberId: string,
+  ): Promise<{ tender: TenderRow; score: number; reasons: string[] }[]> {
+    const r = await this.q.query<{ tender: TenderRow; score: number; reasons: string[] }>(
+      `select row_to_json(t.*) as tender, i.score::float8 as score, i.reasons
+       from subscriber_digest_items i join tenders t on t.id = i.tender_id
+       where i.digest_id = $1 and i.subscriber_id = $2 order by i.position`,
+      [digestId, subscriberId],
+    );
+    return r.rows;
   }
 
   // ---- deliveries ----

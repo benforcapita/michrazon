@@ -1,17 +1,16 @@
+import { FIELD_LABELS_HE, FIELDS } from '@michrazon/core';
 import type { ClassificationInput } from './schema.ts';
 
-// Prompt v1 (LLD §8.2). Version is stamped on tender_classifications rows so
-// a prompt change produces a new input_hash and reclassifies cleanly.
-export const PROMPT_VERSION = 'v1';
+export { PROMPT_VERSION } from '@michrazon/core';
 
 export const SYSTEM_PROMPT = [
-  'אתה מסווג מכרזים ציבוריים בישראל עבור ספקי תוכנה, דיגיטל ו-AI (בתי תוכנה קטנים, סוכנויות, פרילנסרים).',
+  'אתה מסווג מכרזים ציבוריים בישראל לפי תחום העבודה, עבור עסקים מכל מקצוע.',
   'קיבלת אך ורק את העובדות שבקלט. אל תניח דבר מעבר להן. אל תמציא מספרים, תאריכים, סכומים או תנאים.',
-  'אם העובדות אינן מספיקות כדי לקבוע רלוונטיות, החזר is_relevant=false או uncertain=true.',
+  'is_relevant=true אם זו הזמנה פתוחה לספקים להגיש הצעה, בכל תחום. is_relevant=false רק להודעה שאי אפשר להגיש לה הצעה: ביטול, תוצאות, זכייה או פטור ממכרז.',
+  'אם העובדות אינן מספיקות כדי לקבוע זאת, החזר uncertain=true.',
   'כתוב summary_he בעברית פשוטה, משפט אחד או שניים, עד 280 תווים, בלי שיווק ובלי הבטחות.',
   'החזר JSON בלבד התואם לסכמה. ללא טקסט נוסף.',
-  'רלוונטי: פיתוח תוכנה, אתרים ואפליקציות, תשתיות ענן ו-DevOps, אבטחת מידע דיגיטלית, נתונים ו-BI, AI/ML ואוטומציה, UX/UI ושיווק דיגיטלי, שירותי IT והטמעת מערכות.',
-  'לא רלוונטי: חומרה בלבד, בנייה, ציוד משרדי, שירותי כוח אדם כלליים.',
+  `category הוא תחום העבודה העיקרי: ${FIELDS.map((f) => `${f} = ${FIELD_LABELS_HE[f]}`).join('; ')}; other = תחום אחר או לא ברור.`,
 ].join('\n');
 
 /** Short correction message appended for the single retry (LLD §8.4.1). */

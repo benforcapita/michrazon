@@ -68,13 +68,21 @@ export async function startHarness(): Promise<Harness> {
         },
         isSuppressed: async (e) => (await tdb.db.getSuppression(e.toLowerCase())) !== null,
       });
+      // Postgres stamps finished runs with the real time, while the recorder asks
+      // "did this run today?" on the simulated date. Stamp them on the simulated
+      // clock too, so the dry run gives the same answer on any calendar day.
+      const recorderDb = Object.create(tdb.db) as TestDb['db'];
+      recorderDb.finishRun = async (id, result) => {
+        await tdb.db.finishRun(id, result);
+        await tdb.pool.query('update pipeline_runs set finished_at = $2 where id = $1', [id, now]);
+      };
       return {
         db: tdb.db,
         http,
         adapters: {},
         classifier: new KeywordClassifier(),
         sender,
-        recorder: new RunRecorder({ db: tdb.db, alerts, log, now: () => now }),
+        recorder: new RunRecorder({ db: recorderDb, alerts, log, now: () => now }),
         secrets: { k1: 'dry-run-local-only' },
         appBaseUrl: 'https://dryrun.invalid',
         unsubscribeMailto: 'unsubscribe@dryrun.invalid',

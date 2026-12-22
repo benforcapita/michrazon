@@ -16,6 +16,8 @@ export const ENV_NAMES = [
   'LLM_PROVIDER',
   'LLM_MODEL',
   'LLM_API_KEY',
+  'UNDERSTANDING_PROVIDER', // 'local' (default, free) | 'chat': reads what a subscriber does (paid)
+  'MATCHER_PROVIDER', // 'local' (default, free) | 'chat': picks tenders per subscriber (paid)
   'LLM_DAILY_BUDGET', // hard daily token/spend cap
   'TYPESAFE_API_KEY', // jev provider key (secret; worker only)
   'TYPESAFE_MODEL', // optional jev model override; defaults to 'jev-latest'
@@ -36,7 +38,7 @@ export const ENV_NAMES = [
   'MRGOV_PAGE_BASE', // index of the first listing page: 0 or 1 (default 1)
   'APIFY_TOKEN', // Apify API token (secret; worker only). Unset = Apify source off
   'APIFY_TENDERS_ACTOR', // default nathanmyers/israel-gov-tenders-api
-  'APIFY_TENDERS_MAX_RESULTS', // records per run, 1-500 (default 50, free-tier cap)
+  'APIFY_TENDERS_MAX_RESULTS', // records per run, 1-500 (default 40, fits the free plan)
 ] as const;
 
 export type EnvName = (typeof ENV_NAMES)[number];
@@ -59,6 +61,8 @@ export interface AppConfig {
   llmModel?: string;
   llmApiKey?: string;
   llmDailyBudget?: number;
+  understandingProvider: 'local' | 'chat';
+  matcherProvider: 'local' | 'chat';
   typesafeApiKey?: string;
   typesafeModel?: string;
   jevMinConfidence: number;
@@ -94,6 +98,15 @@ function opt(env: Record<string, string | undefined>, name: EnvName): string | u
   return v === undefined || v === '' ? undefined : v;
 }
 
+/** Paid Chat is only ever on when it is named explicitly. */
+function localOrChat(env: Record<string, string | undefined>, name: EnvName): 'local' | 'chat' {
+  const v = opt(env, name) ?? 'local';
+  if (v !== 'local' && v !== 'chat') {
+    throw new ConfigError(`${name} must be 'local' or 'chat', got '${v}'`);
+  }
+  return v;
+}
+
 export function loadConfig(env: Record<string, string | undefined>): AppConfig {
   const rawMode = env['MODE'] ?? 'pilot';
   if (rawMode !== 'pilot' && rawMode !== 'paid') {
@@ -106,6 +119,8 @@ export function loadConfig(env: Record<string, string | undefined>): AppConfig {
     mode: rawMode,
     billingEnabled,
     legalGateClearedAt,
+    understandingProvider: localOrChat(env, 'UNDERSTANDING_PROVIDER'),
+    matcherProvider: localOrChat(env, 'MATCHER_PROVIDER'),
     jevMinConfidence: DEFAULT_JEV_MIN_CONFIDENCE,
     jevTimeoutMs: DEFAULT_JEV_TIMEOUT_MS,
     summariesEnabled: env['SUMMARIES_ENABLED'] === 'true',

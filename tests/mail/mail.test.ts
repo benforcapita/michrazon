@@ -46,6 +46,10 @@ describe('digest templates', () => {
     expect(assertNoTracking(renderDigestText(VIEW))).toBeUndefined();
   });
 
+  it('declares light colors only: the white background is hardcoded, so dark mode hid the titles', () => {
+    expect(renderDigestHtml(VIEW)).toContain('<meta name="color-scheme" content="light">');
+  });
+
   it('escapes HTML in interpolated fields', () => {
     const html = renderDigestHtml(VIEW);
     expect(html).not.toContain('<script>');
@@ -58,7 +62,7 @@ describe('digest templates', () => {
   });
 
   it('subject follows the LLD format', () => {
-    expect(digestSubject(3, '15.01.2026')).toBe('מכרזון | 3 מכרזים חדשים בתוכנה, דיגיטל ו-AI — 15.01.2026');
+    expect(digestSubject(3, '15.01.2026')).toBe('מכרזון | 3 מכרזים חדשים — 15.01.2026');
   });
 });
 

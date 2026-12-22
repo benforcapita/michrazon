@@ -1,4 +1,4 @@
-import { jerusalemDate } from '@michrazon/core';
+import { classificationKey, EMPTY_PROFILE, jerusalemDate, UNDATED_OPEN_DAYS } from '@michrazon/core';
 import type {
   Db,
   SubscriberRow,
@@ -9,6 +9,10 @@ import type {
   DigestDeliveryRow,
   PipelineRunRow,
   SourceRow,
+  StoredUnderstanding,
+  SubscriberMatchRow,
+  SubscriberProfile,
+  TenderMatch,
   UpsertTenderInput,
 } from '@michrazon/core';
 
@@ -19,6 +23,10 @@ import type {
  */
 export function makeFakeDb(opts?: { now?: () => Date }) {
   const subscribers: SubscriberRow[] = [];
+  const profiles = new Map<string, SubscriberProfile>();
+  const understandings = new Map<string, StoredUnderstanding>();
+  const verdicts = new Map<string, SubscriberMatchRow>(); // key: sub|tender
+  const personalItems = new Map<string, TenderMatch[]>(); // key: digest|sub
   const consents: { subscriber_id: string; event: string; at: string }[] = [];
   const suppressions = new Map<string, string>();
   const sources = new Map<string, SourceRow>();
@@ -41,6 +49,12 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
   /** Mirrors the SQL filter: undated or deadline >= asOf. */
   const isOpen = (t: TenderRow, asOf: Date) =>
     !t.submission_deadline || new Date(t.submission_deadline).getTime() >= asOf.getTime();
+
+  /** Mirrors the SQL join on classificationKey. */
+  const currentVerdict = (t: TenderRow) =>
+    classifications.findLast(
+      (c) => c.tender_id === t.id && c.input_hash === classificationKey(t.content_hash) && c.status === 'ok',
+    ) ?? null;
 
   const db: Db = {
     async withTransaction(fn) {
@@ -103,6 +117,21 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
     async updateSubscriberKeywords(sid, keywords) {
       const s = subscribers.find((x) => x.id === sid);
       if (s) s.keywords = keywords;
+    },
+    async getSubscriberProfile(sid) {
+      const s = subscribers.find((x) => x.id === sid);
+      return s ? { ...EMPTY_PROFILE, ...profiles.get(sid), keywords: s.keywords } : null;
+    },
+    async saveSubscriberProfile(sid, profile) {
+      profiles.set(sid, profile);
+      const s = subscribers.find((x) => x.id === sid);
+      if (s) s.keywords = profile.keywords;
+    },
+    async getUnderstanding(sid) {
+      return understandings.get(sid) ?? null;
+    },
+    async saveUnderstanding(sid, u) {
+      understandings.set(sid, u);
     },
     async appendConsent(input) {
       consents.push({ subscriber_id: input.subscriberId, event: input.event, at: nowIso() });
@@ -207,24 +236,36 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
       return [...tenders.values()].filter((t) => new Date(t.first_seen_at) >= since);
     },
     async listUnclassified(limit, asOf = now()) {
-      const classifiedHashes = new Set(
-        classifications.map((c) => `${c.tender_id}|${c.input_hash}`),
-      );
       const time = (v: string | null | undefined) => (v ? new Date(v).getTime() : null);
       return [...tenders.values()]
-        .filter((t) => ![...classifiedHashes].some((k) => k.startsWith(`${t.id}|`)))
+        .filter((t) => !currentVerdict(t))
         .filter((t) => isOpen(t, asOf))
         .sort((a, b) => {
-          // soonest deadline first (undated last), then newest published
-          const da = time(a.submission_deadline);
-          const dbl = time(b.submission_deadline);
-          if (da !== dbl) return da === null ? 1 : dbl === null ? -1 : da - dbl;
+          // newest published first (undated last), then soonest deadline
           const pa = time(a.published_at);
           const pb = time(b.published_at);
           if (pa !== pb) return pa === null ? 1 : pb === null ? -1 : pb - pa;
+          const da = time(a.submission_deadline);
+          const dbl = time(b.submission_deadline);
+          if (da !== dbl) return da === null ? 1 : dbl === null ? -1 : da - dbl;
           return 0;
         })
         .slice(0, limit);
+    },
+    async listOpenTenders(asOf, limit) {
+      const day = (t: TenderRow) => new Date(t.published_at ?? t.first_seen_at).getTime();
+      return [...tenders.values()]
+        .filter((t) =>
+          t.submission_deadline
+            ? isOpen(t, asOf)
+            : day(t) >= asOf.getTime() - UNDATED_OPEN_DAYS * 86_400_000,
+        )
+        .sort((a, b) => day(b) - day(a))
+        .slice(0, limit)
+        .map((tender) => ({
+          tender,
+          classification: currentVerdict(tender),
+        }));
     },
     async countNewTendersSince(sourceId, since) {
       return [...tenders.values()].filter(
@@ -244,9 +285,7 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
         const tender = tenders.get([...tenders.values()].find((t) => t.id === tid)
           ? `${[...tenders.values()].find((t) => t.id === tid)!.source_id}|${[...tenders.values()].find((t) => t.id === tid)!.source_tender_id}`
           : '');
-        const cls = [...classifications]
-          .reverse()
-          .find((c) => c.tender_id === tid && c.status === 'ok');
+        const cls = tender && currentVerdict(tender);
         if (
           tender &&
           isOpen(tender, asOf) &&
@@ -294,6 +333,31 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
         .map((d) => d.digest_date)
         .sort();
       return dates.at(-1) ?? null;
+    },
+    async listMatchVerdicts(sid, tenderIds) {
+      return tenderIds.flatMap((tid) => verdicts.get(`${sid}|${tid}`) ?? []);
+    },
+    async saveMatchVerdicts(sid, rows) {
+      for (const r of rows) verdicts.set(`${sid}|${r.tender_id}`, r);
+    },
+    async listTendersSentTo(sid) {
+      const ids = new Set<string>();
+      for (const d of deliveries.values()) {
+        if (d.subscriber_id !== sid || d.status !== 'sent') continue;
+        const items = personalItems.get(`${d.digest_id}|${sid}`);
+        for (const i of items?.length ? items : (digestItems.get(d.digest_id) ?? [])) ids.add(i.tender_id);
+      }
+      return [...tenders.values()].filter((t) => ids.has(t.id));
+    },
+    async replaceSubscriberDigestItems(digestId, sid, items) {
+      personalItems.set(`${digestId}|${sid}`, items);
+    },
+    async getSubscriberDigestItems(digestId, sid) {
+      return (personalItems.get(`${digestId}|${sid}`) ?? []).map((i) => ({
+        tender: [...tenders.values()].find((t) => t.id === i.tender_id)!,
+        score: i.score,
+        reasons: i.reasons,
+      }));
     },
     async queueDelivery(digestId, subscriberId) {
       const key = `${digestId}|${subscriberId}`;
@@ -373,6 +437,10 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
   return {
     db,
     subscribers,
+    profiles,
+    understandings,
+    verdicts,
+    personalItems,
     consents,
     suppressions,
     sources,

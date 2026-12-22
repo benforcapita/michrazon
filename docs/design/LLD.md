@@ -404,6 +404,8 @@ export interface LlmProvider {
 
 ### 8.2 Prompt (v1)
 
+> **עודכן ב-22.12.2026 (HLD §19, D2):** הפרומפט והקטגוריות כאן הם גרסה `v1`. הגרסה הפעילה, `v2`, קובעת תחום עבודה לכל מכרז; ראו `packages/llm/src/prompt.ts` ו-`packages/core/src/match/fields.ts`.
+
 System:
 ```
 אתה מסווג מכרזים ציבוריים בישראל עבור ספקי תוכנה, דיגיטל ו-AI (בתי תוכנה קטנים, סוכנויות, פרילנסרים).
@@ -469,7 +471,7 @@ User (נבנה ב-code מטיפוס מובנה, JSON):
 ```
 From: מכרזון <alerts@<SENDING-DOMAIN-TBD>>
 Reply-To: <TBD>                                    # contact address, TBD (Ben)
-Subject: מכרזון | {N} מכרזים חדשים בתוכנה, דיגיטל ו-AI — {DD.MM.YYYY}
+Subject: מכרזון | {N} מכרזים חדשים — {DD.MM.YYYY}
 List-Unsubscribe: <https://<APP-DOMAIN-TBD>/api/unsubscribe?t={TOKEN}>, <mailto:unsubscribe@<SENDING-DOMAIN-TBD>?subject=unsubscribe>
 List-Unsubscribe-Post: List-Unsubscribe=One-Click
 Precedence: bulk                                   # optional (verify deliverability)
@@ -488,13 +490,13 @@ MIME-Version: 1.0
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <title>מכרזון — {{date}}</title>
 </head>
 <body style="margin:0;padding:0;background:#f6f6f6;direction:rtl;text-align:right;font-family:Arial,Helvetica,sans-serif;">
   <div style="max-width:640px;margin:0 auto;background:#ffffff;padding:20px;" dir="rtl">
     <h1 style="font-size:20px;margin:0 0 4px;">מכרזים חדשים — {{date_he}}</h1>
-    <p style="margin:0 0 16px;color:#555;">{{n}} מכרזים בתחום תוכנה, דיגיטל ו-AI</p>
+    <p style="margin:0 0 16px;color:#555;">{{n}} מכרזים חדשים מכל התחומים</p>
 
     {{#each items}}
     <div style="border-top:1px solid #e5e5e5;padding:12px 0;">
@@ -529,7 +531,7 @@ MIME-Version: 1.0
 
 ```
 מכרזון — מכרזים חדשים, {{date_he}}
-{{n}} מכרזים בתחום תוכנה, דיגיטל ו-AI
+{{n}} מכרזים חדשים מכל התחומים
 
 1) {{title}}
    מפרסם: {{publisher}} | מספר מכרז: {{tender_id}}
@@ -582,7 +584,7 @@ Railway cron עובד ב-UTC ואינו עוקב DST. הפתרון: ה-cron רץ
 |---|---|---|---|
 | ingest `datagov_beersheva` | 05:00 | כל יום | המאגר התעדכן 01:04 ב-22.11 (תצפית יחידה; לוודא תבנית) |
 | ingest `mrgov_listing` | 05:20 | כל יום | קצב נמוך, תקרה 60 בקשות |
-| ingest `apify_gov_tenders` | 05:30 | כל יום | ריצת Actor אחת ביום, עד `APIFY_TENDERS_MAX_RESULTS` (ברירת מחדל 50); רץ רק כש-`sources.enabled` |
+| ingest `apify_gov_tenders` | 05:30 | כל יום | ריצת Actor אחת ביום, עד `APIFY_TENDERS_MAX_RESULTS` (ברירת מחדל 40, כדי להישאר במסלול החינמי); רץ רק כש-`sources.enabled` |
 | classify (טיפול בכל מכרז חדש/ששונה) | 06:00 | כל יום | עד `LLM_DAILY_BUDGET` |
 | בניית דיגסט | 07:00 | א'–ה' | הנחה |
 | שליחת דיגסט | 07:30 | א'–ה' | הנחה (Q13 ב-HLD); בצ'אנקים, קצב לפי Resend (TBD) |
@@ -727,7 +729,7 @@ Railway cron עובד ב-UTC ואינו עוקב DST. הפתרון: ה-cron רץ
 
 - שעות/ימי cron, סף 0.8 ראשוני, תקרות בקשות, 30 מכרזים/יום, 600/150 tokens, תוקפי טוקנים: הנחות תכנון, אינן במקורות, ויתכוונו במדידה.
 - Resend ו-Supabase תומכים ב-headers מותאמים, בהגדרות שתוארו וב-roles/RLS (יש לאמת בקיק-אוף).
-- רק עובדות מכרזים ציבוריים נשלחות ל-LLM; לא נשלח אל ספק LLM דבר שקשור למנויים (בהתאם לכלל הפרטיות של בן לשירותים חיצוניים).
+- רק עובדות מכרזים ציבוריים נשלחות ל-LLM; לא נשלח אל ספק LLM דבר שקשור למנויים (בהתאם לכלל הפרטיות של בן לשירותים חיצוניים). **הוחלף ב-22.12.2026 (HLD §19, D1):** בן אישר לשלוח את פרופיל המנוי ל-Chat כדי להבין מה הוא עושה ומה הוא רוצה לראות. כבוי כברירת מחדל; הפרטים ב-HLD §19 וב-RUNBOOK, "Personal lists".
 - הבנייה תתבצע רק בקיק-אוף ידני של בן, אחרי סיום AgentReady Factory.
 
 ## 20. Compliance checklist

@@ -74,7 +74,7 @@ const LLM: LlmProvider = {
   async complete() {
     return {
       text: JSON.stringify({
-        is_relevant: true, confidence: 0.95, category: 'software_dev',
+        is_relevant: true, confidence: 0.95, category: 'software_it',
         summary_he: 'מכרז רלוונטי לפיתוח תוכנה.', facts_used: ['title'], uncertain: false,
       }),
       inputTokens: 10, outputTokens: 5, modelId: 'mock',

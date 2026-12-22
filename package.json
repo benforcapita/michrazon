@@ -15,6 +15,7 @@
     "test": "vitest run",
     "ci:secret-scan": "bash scripts/ci/secret-scan.sh",
     "ci:guard": "bash scripts/ci/check-red-domains.sh && bash scripts/ci/check-2021-dataset.sh",
+    "dev:local": "node scripts/dev/preview.ts",
     "dryrun:local": "vitest run --config scripts/dev/vitest.dryrun.config.ts"
   },
   "devDependencies": {

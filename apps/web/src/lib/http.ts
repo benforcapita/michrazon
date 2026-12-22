@@ -17,6 +17,8 @@ export interface HandlerResult {
   headers?: Record<string, string>;
   /** 'json' (default) | 'html' | 'text' */
   contentType?: 'json' | 'html' | 'text';
+  /** Where a browser form submission lands (303) instead of `body`. */
+  page?: string;
 }
 
 export const json = (status: number, body: unknown): HandlerResult => ({ status, body });

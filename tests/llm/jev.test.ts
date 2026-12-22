@@ -26,7 +26,7 @@ function jevBody(opts: {
   confidence?: number;
   category?: string;
 } = {}) {
-  const { relevance = 'relevant', confidence = 0.9, category = 'software_dev' } = opts;
+  const { relevance = 'relevant', confidence = 0.9, category = 'software_it' } = opts;
   return {
     model: 'jev-1.14.0',
     answers: {
@@ -67,7 +67,7 @@ describe('JevClassifier (TypeSafe system_one)', () => {
     expect(out.status).toBe('ok');
     expect(out.result).toMatchObject({
       is_relevant: true,
-      category: 'software_dev',
+      category: 'software_it',
       confidence: 0.9,
       summary_he: null,
       uncertain: false,
@@ -113,14 +113,22 @@ describe('JevClassifier (TypeSafe system_one)', () => {
     expect(isDigestEligible(out, 0.55)).toBe(false);
   });
 
-  it('maps not_relevant to is_relevant=false, other_not_relevant category', async () => {
+  it('keeps a tender whose field the model is unsure of, without the field', async () => {
+    const body = jevBody();
+    body.answers.category.confidence = 0.3;
+    const { systemOne } = mockJev(() => body);
+    const out = await new JevClassifier({ systemOne }).classify(INPUT);
+    expect(out.result).toMatchObject({ is_relevant: true, category: 'other' });
+  });
+
+  it('maps not_relevant to is_relevant=false, other category', async () => {
     const { systemOne } = mockJev(() =>
       jevBody({ relevance: 'not_relevant', confidence: 0.95 }),
     );
     const cls = new JevClassifier({ systemOne });
     const out = await cls.classify(INPUT);
     expect(out.result?.is_relevant).toBe(false);
-    expect(out.result?.category).toBe('other_not_relevant');
+    expect(out.result?.category).toBe('other');
     expect(out.result?.summary_he).toBeNull();
     expect(isDigestEligible(out, 0.55)).toBe(false);
   });
@@ -301,29 +309,25 @@ describe('client timeout (PRO-818)', () => {
 describe('KeywordClassifier fallback', () => {
   const cls = new KeywordClassifier();
 
-  it('clearly relevant titles classify relevant at fallback confidence', async () => {
-    const out = await cls.classify({ source_tier: 'green', title: 'פיתוח מערכת מידע לעירייה' });
-    expect(out.result?.is_relevant).toBe(true);
-    expect(out.result?.uncertain).toBe(false);
+  it.each([
+    ['פיתוח מערכת מידע לעירייה', 'software_it'],
+    ['רכש ציוד משרדי וריהוט', 'supplies'],
+    ['שירותי קייטרינג לכנס', 'food'],
+    ['שיפוצים ועבודות איטום', 'construction'],
+    ['מכרז פומבי מספר 12', 'other'], // unknown field: still a tender
+  ])('"%s" is a tender in field %s', async (title, field) => {
+    const out = await cls.classify({ source_tier: 'green', title });
+    expect(out.result).toMatchObject({ is_relevant: true, category: field });
     expect(isDigestEligible(out, DEFAULT_JEV_MIN_CONFIDENCE)).toBe(true);
   });
 
-  it('clearly irrelevant titles classify not relevant', async () => {
-    const out = await cls.classify({ source_tier: 'green', title: 'רכש ציוד משרדי וריהוט' });
-    expect(out.result?.is_relevant).toBe(false);
-    expect(out.result?.uncertain).toBe(false);
-  });
-
-  it('ambiguous or signal-free titles are uncertain → excluded from digest', async () => {
-    const out = await cls.classify({ source_tier: 'green', title: 'מכרז פומבי מספר 12' });
-    expect(out.result?.uncertain).toBe(true);
-    expect(isDigestEligible(out, DEFAULT_JEV_MIN_CONFIDENCE)).toBe(false);
-    const mixed = await cls.classify({
-      source_tier: 'green',
-      title: 'פיתוח תוכנה ורכש ציוד משרדי',
-    });
-    expect(mixed.result?.uncertain).toBe(true);
-  });
+  it.each(['ביטול מכרז לשירותי ניקיון', 'הודעה על זכייה - גינון', 'התקשרות בפטור ממכרז'])(
+    '"%s" is not open to bids',
+    async (title) => {
+      const out = await cls.classify({ source_tier: 'green', title });
+      expect(out.result).toMatchObject({ is_relevant: false, category: 'other' });
+    },
+  );
 });
 
 describe('KeywordFallbackClassifier', () => {
@@ -356,6 +360,6 @@ describe('KeywordFallbackClassifier', () => {
     );
     const out = await cls.classify({ source_tier: 'green', title: 'רכש ציוד משרדי' });
     expect(out.fallbackReason).toContain('TYPESAFE_API_KEY');
-    expect(out.result?.is_relevant).toBe(false);
+    expect(out.result?.is_relevant).toBe(true);
   });
 });
