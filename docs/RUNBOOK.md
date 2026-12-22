@@ -139,6 +139,17 @@ Classifier prompt `v2` files every tender under a field of work. After the
 deploy, open tenders classified under `v1` are classified again, newest first,
 up to 50 a day, which counts as normal classifier usage.
 
+The general list also goes by subscriber: nobody is sent the same tender twice,
+and one whose email failed is offered it again the next morning.
+
+### Rolling back
+
+Redeploy the previous release and leave migrations `0005` and `0006` in place;
+it does not read those tables. Verdicts are stored under a key that carries the
+prompt version, so each release sees only its own: the old one keeps its `v1`
+verdicts and classifies only tenders that arrived since the upgrade. Do it
+after 09:00, not between the 07:00 build and the 08:30 retry.
+
 Free-plan budget: Apify gives $5 a month and the Actor costs $0.004 a record,
 so about 1,250 records a month, or 40 a day.
 

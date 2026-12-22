@@ -44,7 +44,7 @@ export interface DigestEligibleItem {
 
 export interface OpenTender {
   tender: TenderRow;
-  /** Latest 'ok' classification for the current content hash, if any. */
+  /** 'ok' classification of the current prompt version, if any. */
   classification: TenderClassificationRow | null;
 }
 
@@ -103,22 +103,22 @@ export interface Db {
   getTenderByNaturalKey(sourceId: string, sourceTenderId: string): Promise<TenderRow | null>;
   /** Tenders first seen since `since` (digest membership window, LLD §11). */
   listTendersFirstSeenSince(since: Date): Promise<TenderRow[]>;
-  /** Tenders lacking an 'ok' classification for their current content hash
-   *  (made with `promptVersion`, when given),
+  /** Tenders lacking an 'ok' classification of the current prompt version for
+   *  their current content (see classificationKey),
    *  excluding those whose submission_deadline is before `asOf` (default now).
    *  Newest published first (undated last), then soonest deadline. */
-  listUnclassified(limit: number, asOf?: Date, promptVersion?: string): Promise<TenderRow[]>;
+  listUnclassified(limit: number, asOf?: Date): Promise<TenderRow[]>;
   /** Tenders still open at `asOf`, newest published first. Undated-deadline
    *  tenders count as open for UNDATED_OPEN_DAYS after publication. */
   listOpenTenders(asOf: Date, limit: number): Promise<OpenTender[]>;
   countNewTendersSince(sourceId: string, since: Date): Promise<number>;
 
   // ---- classifications ----
-  /** Replaces an earlier row for the same tender, content and prompt version. */
+  /** Replaces an earlier row with the same key; input_hash is a classificationKey. */
   insertClassification(
     row: Omit<TenderClassificationRow, 'id' | 'created_at'>,
   ): Promise<TenderClassificationRow>;
-  /** Judged by the latest ok classification: relevant, confidence >= threshold,
+  /** Judged by the current prompt version: relevant, confidence >= threshold,
    *  not uncertain, and not expired (submission_deadline null or >= `asOf`,
    *  default now) — for digests. */
   listDigestEligible(
@@ -142,7 +142,9 @@ export interface Db {
   /** Tenders in any digest this subscriber was actually sent (personal or general). */
   listTendersSentTo(subscriberId: string): Promise<Pick<TenderRow, 'id' | 'source_id' | 'official_url'>[]>;
   replaceSubscriberDigestItems(digestId: string, subscriberId: string, items: TenderMatch[]): Promise<void>;
-  /** In list order. Empty when this delivery carries the general digest. */
+  /** The exact list this subscriber gets, in order. Items of the general list
+   *  have score 0: they were not matched to anyone. Empty only for a digest
+   *  built before general lists were recorded. */
   getSubscriberDigestItems(
     digestId: string,
     subscriberId: string,

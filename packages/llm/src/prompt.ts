@@ -1,10 +1,7 @@
 import { FIELD_LABELS_HE, FIELDS } from '@michrazon/core';
 import type { ClassificationInput } from './schema.ts';
 
-// Prompt v2: names the field of work of any tender (v1 judged relevance to
-// software vendors). The version is stamped on tender_classifications rows, and
-// open tenders classified under an older version are classified again.
-export const PROMPT_VERSION = 'v2';
+export { PROMPT_VERSION } from '@michrazon/core';
 
 export const SYSTEM_PROMPT = [
   'אתה מסווג מכרזים ציבוריים בישראל לפי תחום העבודה, עבור עסקים מכל מקצוע.',

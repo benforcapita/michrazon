@@ -6,20 +6,16 @@ import {
   matchLocally,
   passesHardFilters,
   understandingHash,
+  type Db,
   type MatchableTender,
   type OpenTender,
   type SubscriberMatchRow,
   type SubscriberProfile,
   type SubscriberUnderstanding,
   type TenderMatch,
+  type TenderRow,
 } from '@michrazon/core';
-import {
-  CHAT_MATCH_BATCH,
-  ChatError,
-  chatMatchHash,
-  checkDailyBudget,
-  PROMPT_VERSION,
-} from '@michrazon/llm';
+import { CHAT_MATCH_BATCH, ChatError, chatMatchHash, checkDailyBudget } from '@michrazon/llm';
 import type { WorkerDeps } from '../deps.ts';
 
 /** Newest open tenders considered per run. */
@@ -28,6 +24,27 @@ export const OPEN_TENDER_POOL = 500;
 export const MAX_PERSONAL_ITEMS = 20;
 /** Consecutive Chat failures after which the rest of the run stays local. */
 const MAX_CHAT_FAILURES = 2;
+
+/** Drops what this subscriber was already sent, in any earlier list. */
+export async function withoutSent<T extends { tender: TenderRow }>(
+  db: Db,
+  subscriberId: string,
+  items: readonly T[],
+): Promise<T[]> {
+  const sent = await db.listTendersSentTo(subscriberId);
+  const ids = new Set(sent.map((t) => t.id));
+  return items.filter(
+    ({ tender }) =>
+      !ids.has(tender.id) &&
+      // Same notice from another source. Within one source a shared URL means
+      // nothing: data.gov.il rows can all point at the dataset page.
+      !sent.some(
+        (s) =>
+          s.source_id !== tender.source_id &&
+          canonicalOfficialUrl(s.official_url) === canonicalOfficialUrl(tender.official_url),
+      ),
+  );
+}
 
 function toMatchable({ tender, classification: c }: OpenTender): MatchableTender {
   const details = Object.values(tender.open_data_fields ?? {}).filter((v) => typeof v === 'string');
@@ -65,11 +82,7 @@ export class PersonalListBuilder {
   static async create(deps: WorkerDeps, now: Date, today: string): Promise<PersonalListBuilder> {
     const all = await deps.db.listOpenTenders(now, OPEN_TENDER_POOL);
     // A notice nobody can bid on (cancelled, awarded) is not an open tender.
-    // Older prompt versions judged something else, so they decide nothing here.
-    const biddable = all.filter(
-      ({ classification: c }) =>
-        !c || c.is_relevant || c.uncertain || c.prompt_version !== PROMPT_VERSION,
-    );
+    const biddable = all.filter(({ classification: c }) => !c || c.is_relevant || c.uncertain);
     const { kept } = dedupeAcrossSources(biddable.map((o) => ({ ...o.tender, open: o })));
     const spent = await deps.db.sumClassificationTokensOnDate(today);
     return new PersonalListBuilder(
@@ -82,20 +95,7 @@ export class PersonalListBuilder {
 
   async build(subscriberId: string, profile: SubscriberProfile): Promise<TenderMatch[]> {
     const understanding = await this.understand(subscriberId, profile);
-    const sent = await this.deps.db.listTendersSentTo(subscriberId);
-    const sentIds = new Set(sent.map((t) => t.id));
-    const candidates = this.open.filter(
-      ({ tender }) =>
-        !sentIds.has(tender.id) &&
-        // Same notice from another source. Within one source a shared URL means
-        // nothing: data.gov.il rows can all point at the dataset page.
-        !sent.some(
-          (s) =>
-            s.source_id !== tender.source_id &&
-            canonicalOfficialUrl(s.official_url) === canonicalOfficialUrl(tender.official_url),
-        ),
-    );
-    const tenders = candidates
+    const tenders = (await withoutSent(this.deps.db, subscriberId, this.open))
       .map(toMatchable)
       .filter((t) => passesHardFilters(profile, t, this.now));
 

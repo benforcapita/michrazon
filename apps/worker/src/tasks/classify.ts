@@ -1,5 +1,5 @@
 import { checkDailyBudget, PROMPT_VERSION, type ClassificationInput } from '@michrazon/llm';
-import { jerusalemDate } from '@michrazon/core';
+import { classificationKey, jerusalemDate } from '@michrazon/core';
 import type { RunResult } from '@michrazon/ops';
 import type { WorkerDeps } from '../deps.ts';
 
@@ -21,7 +21,7 @@ export async function runClassify(deps: WorkerDeps): Promise<RunResult | null> {
     let fallbackReason: string | null = null;
     const at = deps.now();
     // Expired tenders never reach the classifier; the newest published come first.
-    const tenders = await deps.db.listUnclassified(BATCH, at, PROMPT_VERSION);
+    const tenders = await deps.db.listUnclassified(BATCH, at);
     const today = jerusalemDate(at);
 
     for (const tender of tenders) {
@@ -47,7 +47,7 @@ export async function runClassify(deps: WorkerDeps): Promise<RunResult | null> {
       }
       await deps.db.insertClassification({
         tender_id: tender.id,
-        input_hash: tender.content_hash, // hash-invalidates on tender update (join in listDigestEligible)
+        input_hash: classificationKey(tender.content_hash), // hash-invalidates on tender update (join in listDigestEligible)
         model_id: outcome.modelId ?? deps.classifier.id,
         prompt_version: PROMPT_VERSION,
         is_relevant: outcome.result?.is_relevant ?? false,

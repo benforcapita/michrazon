@@ -3,6 +3,7 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  classificationKey,
   EMPTY_PROFILE,
   type LlmProvider,
   type OutboundEmail,
@@ -355,36 +356,112 @@ describe('general list', () => {
     expect(text).not.toContain('ביטול');
   });
 
-  it('is capped at the newest 30, and no email goes out when there is nothing new', async () => {
+  /** One morning; `seen` is when ingest first saw the tenders added for it. */
+  async function morning(now: Date, titles: string[] = []) {
+    for (const title of titles) {
+      const row = await tender(title, title, { published_at: now.toISOString().slice(0, 10) });
+      const seen = new Date(now.getTime() - 100 * 60_000); // 05:20, before the 07:00 build
+      await t.pool.query('update tenders set first_seen_at = $2 where id = $1', [row.id, seen]);
+    }
+    const before = sent.length;
+    await runClassify(deps(now));
+    const build = await runDigestBuild(deps(now));
+    await runDigestSend(deps(now));
+    const listed = (m: OutboundEmail) => [...m.text.matchAll(/^\d+\) (.*)$/gm)].map((x) => x[1]);
+    return { build, mails: sent.slice(before).map((m) => ({ to: m.to, titles: listed(m) })) };
+  }
+  const DAY3 = new Date('2026-01-20T05:00:00Z');
+
+  it('never repeats a tender on the next mornings', async () => {
     await subscriber('a@x.com', null);
-    expect(await runDigestBuild(deps(DAY1))).toMatchObject({ counts: { items: 0, queued: 0 } });
-    for (let i = 0; i < 32; i += 1) await tender(`n${i}`, `גינון ${i}`);
-    await runClassify(deps(DAY2));
-    expect(await runDigestBuild(deps(DAY2))).toMatchObject({
-      counts: { items: 30, over_general_limit: 2, queued: 1 },
+    const day1 = await morning(DAY1, ['קייטרינג א', 'גינון א']);
+    expect(day1.mails).toEqual([
+      { to: 'a@x.com', titles: expect.arrayContaining(['קייטרינג א', 'גינון א']) },
+    ]);
+    expect((await morning(DAY2, ['שיפוץ ב'])).mails).toEqual([
+      { to: 'a@x.com', titles: ['שיפוץ ב'] },
+    ]);
+    const quiet = await morning(DAY3);
+    expect(quiet.mails).toEqual([]);
+    expect(quiet.build).toMatchObject({ status: 'ok', counts: { queued: 0, general_empty: 1 } });
+  });
+
+  it('a subscriber whose email failed still gets that tender the next morning', async () => {
+    await subscriber('ok@x.com', null);
+    const id = await subscriber('failed@x.com', null);
+    await morning(DAY1, ['קייטרינג א']);
+    await t.pool.query("update digest_deliveries set status = 'failed' where subscriber_id = $1", [
+      id,
+    ]);
+    const { mails } = await morning(DAY2, ['שיפוץ ב']);
+    expect(mails.find((m) => m.to === 'ok@x.com')!.titles).toEqual(['שיפוץ ב']);
+    expect(mails.find((m) => m.to === 'failed@x.com')!.titles).toEqual(['שיפוץ ב', 'קייטרינג א']);
+  });
+
+  it('a tender that arrives again from another source is not repeated', async () => {
+    await subscriber('a@x.com', null);
+    await morning(DAY1, ['קייטרינג א']);
+    await t.db.upsertTender({
+      source_id: 'apify_gov_tenders',
+      source_tender_id: '999',
+      title: 'קייטרינג, נוסח אחר',
+      official_url: 'https://mr.gov.il/p/קייטרינג א',
+      submission_deadline: '2026-02-20T10:00:00Z',
+      content_hash: 'h-999',
     });
+    expect((await morning(DAY2)).mails).toEqual([]);
+  });
+
+  it('sends at most 30, and the rest the next morning', async () => {
+    await subscriber('a@x.com', null);
+    const titles = Array.from({ length: 32 }, (_, i) => `גינון ${i}`);
+    const first = (await morning(DAY1, titles)).mails[0]!.titles;
+    const second = (await morning(DAY2)).mails[0]!.titles;
+    expect([first.length, second.length]).toEqual([30, 2]);
+    expect(new Set([...first, ...second]).size).toBe(32);
+  });
+
+  it('does not repeat what the previous release sent before the upgrade', async () => {
+    await subscriber('a@x.com', null);
+    await morning(DAY1, ['קייטרינג א']);
+    await t.pool.query('delete from subscriber_digest_items'); // it only wrote digest_items
+    expect((await morning(DAY2, ['שיפוץ ב'])).mails).toEqual([
+      { to: 'a@x.com', titles: ['שיפוץ ב'] },
+    ]);
+  });
+
+  it('sends a digest that the previous release built that morning', async () => {
+    await subscriber('a@x.com', null);
+    await tender('a', 'קייטרינג');
+    await runClassify(deps(DAY1));
+    await runDigestBuild(deps(DAY1));
+    await t.pool.query('delete from subscriber_digest_items');
+    await runDigestSend(deps(DAY1));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toContain('קייטרינג');
   });
 });
 
-describe('moving from the software-only classifier', () => {
-  const row = (tender_id: string, over: object) => ({
-    tender_id,
-    input_hash: 'h-a',
-    model_id: 'old',
-    prompt_version: 'v1',
-    is_relevant: false,
-    confidence: 0.9,
-    category: 'other_not_relevant',
-    summary_he: null,
-    facts_used: ['title'],
-    uncertain: false,
-    status: 'ok' as const,
-    input_tokens: 0,
-    output_tokens: 0,
-    ...over,
-  });
+/** A verdict of the software-only release (prompt v1). */
+const row = (tender_id: string, over: object) => ({
+  tender_id,
+  input_hash: 'h-a',
+  model_id: 'old',
+  prompt_version: 'v1',
+  is_relevant: false,
+  confidence: 0.9,
+  category: 'other_not_relevant',
+  summary_he: null,
+  facts_used: ['title'],
+  uncertain: false,
+  status: 'ok' as const,
+  input_tokens: 0,
+  output_tokens: 0,
+  ...over,
+});
 
-  it('an old "not relevant" verdict is ignored, then replaced', async () => {
+describe('moving from the software-only classifier', () => {
+  it('an old "not relevant" verdict is ignored, and kept beside the new one', async () => {
     const a = await tender('a', 'שירותי קייטרינג');
     await t.db.insertClassification(row(a.id, {}));
     await subscriber('p@x.com', { profession: 'קייטרינג' });
@@ -392,17 +469,58 @@ describe('moving from the software-only classifier', () => {
 
     expect(await runClassify(deps(DAY1))).toMatchObject({ counts: { classified: 1 } });
     const eligible = await t.db.listDigestEligible([a.id], 0.55, DAY1);
-    expect(eligible).toHaveLength(1); // one row per tender, from the newest verdict
+    expect(eligible).toHaveLength(1);
     expect(eligible[0]!.classification).toMatchObject({ prompt_version: 'v2', category: 'food' });
   });
 
   it('a tender that needed review can be classified again', async () => {
     const a = await tender('a', 'שירותי קייטרינג');
-    await t.db.insertClassification(row(a.id, { prompt_version: 'v2', status: 'needs_review' }));
+    await t.db.insertClassification(
+      row(a.id, {
+        input_hash: classificationKey('h-a'),
+        prompt_version: 'v2',
+        status: 'needs_review',
+      }),
+    );
     expect(await runClassify(deps(DAY1))).toMatchObject({
       status: 'ok',
       counts: { classified: 1 },
     });
+  });
+});
+
+describe('rolling back to the software-only release', () => {
+  // The two queries that release (506b034) runs, verbatim.
+  const OLD_UNCLASSIFIED = `select t.source_tender_id from tenders t
+    where t.retired_at is null and (t.submission_deadline is null or t.submission_deadline >= $1)
+      and not exists (
+        select 1 from tender_classifications c
+        where c.tender_id = t.id and c.input_hash = t.content_hash and c.status = 'ok')`;
+  const OLD_ELIGIBLE = `select t.id as tender_id, t.source_tender_id, c.id as classification_id, c.prompt_version
+    from tenders t
+    join tender_classifications c on c.tender_id = t.id and c.input_hash = t.content_hash
+    where c.status = 'ok' and c.is_relevant and not c.uncertain and c.confidence >= 0.55
+      and (t.submission_deadline is null or t.submission_deadline >= $1)`;
+
+  it('it finds its own verdicts untouched and can build a digest', async () => {
+    const soft = await tender('a', 'פיתוח תוכנה');
+    const food = await tender('b', 'שירותי קייטרינג');
+    await t.db.insertClassification(row(soft.id, { is_relevant: true, category: 'software_dev' }));
+    await t.db.insertClassification(row(food.id, { input_hash: 'h-b' }));
+    await tender('c', 'גינון'); // first seen after the upgrade
+    expect(await runClassify(deps(DAY1))).toMatchObject({ counts: { classified: 3 } });
+
+    const eligible = await t.pool.query(OLD_ELIGIBLE, [DAY1]);
+    expect(eligible.rows).toMatchObject([{ source_tender_id: 'a', prompt_version: 'v1' }]);
+    const digest = await t.db.createDigest('2026-01-19');
+    for (const [position, e] of eligible.rows.entries()) {
+      await t.pool.query(
+        'insert into digest_items(digest_id, tender_id, classification_id, position) values ($1,$2,$3,$4)',
+        [digest.id, e.tender_id, e.classification_id, position],
+      );
+    }
+    const todo = await t.pool.query(OLD_UNCLASSIFIED, [DAY1]);
+    expect(todo.rows).toEqual([{ source_tender_id: 'c' }]);
   });
 });
 

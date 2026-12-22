@@ -11,6 +11,10 @@
     "./match": {
       "dist": "./dist/match/index.js",
       "default": "./src/match/index.ts"
+    },
+    "./db": {
+      "dist": "./dist/db/index.js",
+      "default": "./src/db/index.ts"
     }
   },
   "scripts": {

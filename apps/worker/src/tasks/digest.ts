@@ -19,7 +19,7 @@ import {
 } from '@michrazon/mail';
 import type { RunResult } from '@michrazon/ops';
 import type { WorkerDeps } from '../deps.ts';
-import { PersonalListBuilder } from './personalList.ts';
+import { PersonalListBuilder, withoutSent } from './personalList.ts';
 
 const MAX_SEND_ATTEMPTS = 3;
 
@@ -42,7 +42,8 @@ const heDate = (ymd: string): string => ymd.split('-').reverse().join('.');
 /**
  * Build today's digest. Subscribers who described themselves get their own list
  * of open tenders they were not sent yet; everyone else gets the general list:
- * the newest tenders of every field first seen since the last sent digest.
+ * the newest tenders of every field first seen since the last sent digest that
+ * they were not sent yet. Both kinds are recorded per subscriber.
  */
 export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null> {
   return deps.recorder.runOnce('digest', null, async (): Promise<RunResult> => {
@@ -64,10 +65,9 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
     const { kept, dropped } = dedupeAcrossSources(
       candidates.map((e) => ({ ...e.tender, entry: e })),
     );
-    const newest = kept
+    const eligible = kept
       .map((k) => k.entry)
       .sort((a, b) => publishedDay(b.tender.published_at).localeCompare(publishedDay(a.tender.published_at)));
-    const eligible = newest.slice(0, MAX_GENERAL_ITEMS);
 
     const digest = await deps.db.createDigest(today);
     await deps.db.replaceDigestItems(
@@ -81,6 +81,7 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
     let queued = 0;
     let personal = 0;
     let personalEmpty = 0;
+    let generalEmpty = 0;
     let lists: PersonalListBuilder | undefined;
     for (const sub of await deps.db.listDeliverableSubscribers(deps.now())) {
       const profile = await deps.db.getSubscriberProfile(sub.id);
@@ -93,19 +94,31 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
         }
         await deps.db.replaceSubscriberDigestItems(digest.id, sub.id, matches);
         personal += 1;
-      } else if (eligible.length === 0) {
-        continue; // nothing new today: no email
+      } else {
+        // The window above starts at the last digest's date, so it overlaps it.
+        const unsent = await withoutSent(deps.db, sub.id, eligible);
+        if (unsent.length === 0) {
+          generalEmpty += 1; // nothing new today: no email
+          continue;
+        }
+        await deps.db.replaceSubscriberDigestItems(
+          digest.id,
+          sub.id,
+          unsent
+            .slice(0, MAX_GENERAL_ITEMS)
+            .map((e) => ({ tender_id: e.tender.id, score: 0, reasons: [] })),
+        );
       }
       await deps.db.queueDelivery(digest.id, sub.id);
       queued += 1;
     }
     const counts = {
       items: eligible.length,
-      over_general_limit: newest.length - eligible.length,
       queued,
       cross_source_duplicates: dropped.length,
       personal,
       personal_empty: personalEmpty,
+      general_empty: generalEmpty,
       ...lists?.counts,
     };
     return lists?.chatProblem ? { status: 'partial', counts, error: lists.chatProblem } : { status: 'ok', counts };
@@ -129,7 +142,8 @@ async function sendDeliveries(
   );
   const position = new Map(items.map((i) => [i.tender_id, i.position]));
   eligible.sort((a, b) => position.get(a.tender.id)! - position.get(b.tender.id)!);
-  const generalViews = eligible.map((e) => ({
+  const generalItems = eligible.map((e) => ({
+    tender: e.tender,
     ...itemView(e.tender),
     field: isField(e.classification.category) ? FIELD_LABELS_HE[e.classification.category] : undefined,
     // Pilot: digests never carry LLM summaries (PRO-812 §6).
@@ -137,7 +151,6 @@ async function sendDeliveries(
   }));
   const attributionsFor = async (tenders: TenderRow[]): Promise<string[]> =>
     Promise.all([...new Set(tenders.map((t) => t.source_id))].map((id) => deps.attributionBySource(id as SourceId)));
-  const generalAttributions = await attributionsFor(eligible.map((e) => e.tender));
 
   const dateHe = heDate(today);
   const deliveries = statuses.queuedOnly
@@ -154,16 +167,18 @@ async function sendDeliveries(
       counts['skipped_suppressed'] = (counts['skipped_suppressed'] ?? 0) + 1;
       continue;
     }
-    const personalItems = await deps.db.getSubscriberDigestItems(digest.id, sub.id);
-    const personal = personalItems.length > 0;
-    const open = personalItems.filter(
-      ({ tender: t }) => !t.submission_deadline || new Date(t.submission_deadline) >= at,
-    );
-    const views: DigestItemView[] = personal
-      ? open.map((i) => ({ ...itemView(i.tender), match_reasons: i.reasons }))
-      : generalViews;
+    const list = await deps.db.getSubscriberDigestItems(digest.id, sub.id);
+    const personal = list.some((i) => i.score > 0);
+    const onList = new Set(list.map((i) => i.tender.id));
+    const views: (DigestItemView & { tender: TenderRow })[] = personal
+      ? list
+          .filter(({ tender: t }) => !t.submission_deadline || new Date(t.submission_deadline) >= at)
+          .map((i) => ({ tender: i.tender, ...itemView(i.tender), match_reasons: i.reasons }))
+      : list.length > 0
+        ? generalItems.filter((i) => onList.has(i.tender.id))
+        : generalItems; // built by a release that did not record general lists
     if (views.length === 0) {
-      // Every deadline passed since the build. Never swap in the general list.
+      // Every deadline passed since the build. Never swap in another list.
       await deps.db.markDelivery(digest.id, sub.id, {
         status: 'failed',
         error: 'every tender on the list closed before sending',
@@ -179,7 +194,7 @@ async function sendDeliveries(
     const view = {
       date_he: dateHe,
       items: views,
-      attributions: personal ? await attributionsFor(open.map((i) => i.tender)) : generalAttributions,
+      attributions: await attributionsFor(views.map((v) => v.tender)),
       // The visible link opens the page: /api/unsubscribe answers POST only.
       unsubscribe_url: `${deps.appBaseUrl}/unsubscribe?t=${encodeURIComponent(unsubToken)}`,
       prefs_url: `${deps.appBaseUrl}/prefs?t=${encodeURIComponent(prefsToken)}`,

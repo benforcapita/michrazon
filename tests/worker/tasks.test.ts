@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { classificationKey } from '@michrazon/core';
 import type { LlmProvider, NormalizedTender, OutboundEmail, SourceAdapter, SourceRow } from '@michrazon/core';
 import { ApifyError, ApifyGovTendersAdapter, MrGovListingAdapter } from '@michrazon/adapters';
 import { readFileSync } from 'node:fs';
@@ -535,9 +536,9 @@ describe('expired tenders (first live Beersheva run)', () => {
     for (const t of fake.tenders.values()) {
       await fake.db.insertClassification({
         tender_id: t.id,
-        input_hash: t.content_hash,
+        input_hash: classificationKey(t.content_hash),
         model_id: 'mock',
-        prompt_version: 'v1',
+        prompt_version: 'v2',
         is_relevant: true,
         confidence: 0.95,
         category: 'software_it',

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { classificationKey } from '@michrazon/core';
 import type { TestDb } from '@michrazon/db/testing';
 import { startTestDb } from '@michrazon/db/testing';
 import type { PostgresDb } from '@michrazon/db';
@@ -86,9 +87,9 @@ describe('Db port — tenders, classifications, digests', () => {
 
     const c = await db.insertClassification({
       tender_id: up.tender.id,
-      input_hash: 'hc',
+      input_hash: classificationKey('hc'),
       model_id: 'test-model',
-      prompt_version: 'v1',
+      prompt_version: 'v2',
       is_relevant: true,
       confidence: 0.9,
       category: 'software_it',
@@ -147,9 +148,9 @@ describe('Db port — tenders, classifications, digests', () => {
     for (const t of [expired, open, undated]) {
       await db.insertClassification({
         tender_id: t.id,
-        input_hash: t.content_hash,
+        input_hash: classificationKey(t.content_hash),
         model_id: 'test-model',
-        prompt_version: 'v1',
+        prompt_version: 'v2',
         is_relevant: true,
         confidence: 0.9,
         category: 'software_it',

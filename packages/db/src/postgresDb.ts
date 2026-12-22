@@ -2,6 +2,7 @@
 // SQL lives in the codebase.
 
 import type { Pool, PoolClient } from 'pg';
+import { classificationKey } from '@michrazon/core/db';
 import { EMPTY_PROFILE, UNDATED_OPEN_DAYS } from '@michrazon/core/match';
 import type {
   ConsentEvent,
@@ -359,24 +360,19 @@ export class PostgresDb implements Db {
     return r.rows;
   }
 
-  async listUnclassified(
-    limit: number,
-    asOf: Date = new Date(),
-    promptVersion?: string,
-  ): Promise<TenderRow[]> {
+  async listUnclassified(limit: number, asOf: Date = new Date()): Promise<TenderRow[]> {
     const r = await this.q.query<TenderRow>(
       `select * from tenders t
        where t.retired_at is null
          and (t.submission_deadline is null or t.submission_deadline >= $2)
          and not exists (
            select 1 from tender_classifications c
-           where c.tender_id = t.id and c.input_hash = t.content_hash and c.status = 'ok'
-             and ($3::text is null or c.prompt_version = $3))
+           where c.tender_id = t.id and c.input_hash = $3::text || t.content_hash and c.status = 'ok')
        order by t.published_at desc nulls last,
                 t.submission_deadline asc nulls last,
                 t.first_seen_at
        limit $1`,
-      [limit, asOf, promptVersion ?? null],
+      [limit, asOf, classificationKey('')],
     );
     return r.rows;
   }
@@ -385,17 +381,15 @@ export class PostgresDb implements Db {
     const r = await this.q.query<OpenTender>(
       `select row_to_json(t.*) as tender, row_to_json(c.*) as classification
        from tenders t
-       left join lateral (
-         select * from tender_classifications x
-         where x.tender_id = t.id and x.input_hash = t.content_hash and x.status = 'ok'
-         order by x.created_at desc limit 1) c on true
+       left join tender_classifications c
+         on c.tender_id = t.id and c.input_hash = $4::text || t.content_hash and c.status = 'ok'
        where t.retired_at is null
          and (t.submission_deadline >= $1
               or (t.submission_deadline is null
                   and coalesce(t.published_at, t.first_seen_at::date) >= $1::timestamptz - make_interval(days => $3)))
        order by coalesce(t.published_at, t.first_seen_at::date) desc, t.first_seen_at desc, t.id
        limit $2`,
-      [asOf, limit, UNDATED_OPEN_DAYS],
+      [asOf, limit, UNDATED_OPEN_DAYS, classificationKey('')],
     );
     return r.rows;
   }
@@ -465,17 +459,15 @@ export class PostgresDb implements Db {
          row_to_json(t.*) as tender,
          row_to_json(c.*) as classification
        from tenders t
-       join lateral (
-         select * from tender_classifications x
-         where x.tender_id = t.id and x.input_hash = t.content_hash and x.status = 'ok'
-         order by x.created_at desc limit 1) c on true
+       join tender_classifications c
+         on c.tender_id = t.id and c.input_hash = $4::text || t.content_hash and c.status = 'ok'
        where t.id = any($1::uuid[])
          and c.is_relevant
          and not c.uncertain
          and c.confidence >= $2
          and (t.submission_deadline is null or t.submission_deadline >= $3)
        order by c.confidence desc`,
-      [tenderIds, threshold, asOf],
+      [tenderIds, threshold, asOf, classificationKey('')],
     );
     return r.rows;
   }

@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE, jerusalemDate, UNDATED_OPEN_DAYS } from '@michrazon/core';
+import { classificationKey, EMPTY_PROFILE, jerusalemDate, UNDATED_OPEN_DAYS } from '@michrazon/core';
 import type {
   Db,
   SubscriberRow,
@@ -49,6 +49,12 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
   /** Mirrors the SQL filter: undated or deadline >= asOf. */
   const isOpen = (t: TenderRow, asOf: Date) =>
     !t.submission_deadline || new Date(t.submission_deadline).getTime() >= asOf.getTime();
+
+  /** Mirrors the SQL join on classificationKey. */
+  const currentVerdict = (t: TenderRow) =>
+    classifications.findLast(
+      (c) => c.tender_id === t.id && c.input_hash === classificationKey(t.content_hash) && c.status === 'ok',
+    ) ?? null;
 
   const db: Db = {
     async withTransaction(fn) {
@@ -229,15 +235,10 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
     async listTendersFirstSeenSince(since) {
       return [...tenders.values()].filter((t) => new Date(t.first_seen_at) >= since);
     },
-    async listUnclassified(limit, asOf = now(), promptVersion) {
-      const classifiedHashes = new Set(
-        classifications
-          .filter((c) => !promptVersion || c.prompt_version === promptVersion)
-          .map((c) => `${c.tender_id}|${c.input_hash}`),
-      );
+    async listUnclassified(limit, asOf = now()) {
       const time = (v: string | null | undefined) => (v ? new Date(v).getTime() : null);
       return [...tenders.values()]
-        .filter((t) => ![...classifiedHashes].some((k) => k.startsWith(`${t.id}|`)))
+        .filter((t) => !currentVerdict(t))
         .filter((t) => isOpen(t, asOf))
         .sort((a, b) => {
           // newest published first (undated last), then soonest deadline
@@ -263,11 +264,7 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
         .slice(0, limit)
         .map((tender) => ({
           tender,
-          classification:
-            [...classifications]
-              .reverse()
-              .find((c) => c.tender_id === tender.id && c.input_hash === tender.content_hash && c.status === 'ok') ??
-            null,
+          classification: currentVerdict(tender),
         }));
     },
     async countNewTendersSince(sourceId, since) {
@@ -288,9 +285,7 @@ export function makeFakeDb(opts?: { now?: () => Date }) {
         const tender = tenders.get([...tenders.values()].find((t) => t.id === tid)
           ? `${[...tenders.values()].find((t) => t.id === tid)!.source_id}|${[...tenders.values()].find((t) => t.id === tid)!.source_tender_id}`
           : '');
-        const cls = [...classifications]
-          .reverse()
-          .find((c) => c.tender_id === tid && c.status === 'ok');
+        const cls = tender && currentVerdict(tender);
         if (
           tender &&
           isOpen(tender, asOf) &&
