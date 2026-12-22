@@ -6,3 +6,6 @@ export * from './goldenset.ts';
 export * from './tenderClassifier.ts';
 export * from './jev.ts';
 export * from './keywordClassifier.ts';
+export * from './chatMatcher.ts';
+export * from './chatJson.ts';
+export * from './chatUnderstander.ts';

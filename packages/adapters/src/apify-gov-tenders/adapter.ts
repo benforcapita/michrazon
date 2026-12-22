@@ -1,12 +1,17 @@
-import type { AdapterContext, NormalizedTender, SourceAdapter } from '@michrazon/core';
+import { jerusalemDate, type AdapterContext, type NormalizedTender, type SourceAdapter } from '@michrazon/core';
 import type { AdapterRunCounts } from '../runCounts.ts';
 import type { ApifyActorRunner } from './client.ts';
 import { apifyRecordId, normalizeApifyRecord, type ApifyExclusion } from './map.ts';
 import { APIFY_TENDER_TYPES, ApifyGovTenderFacts } from './schema.ts';
 
 export const APIFY_GOV_TENDERS_ACTOR = 'nathanmyers/israel-gov-tenders-api';
-/** The Apify free tier caps this Actor at 50 records per run. */
-export const DEFAULT_APIFY_MAX_RESULTS = 50;
+/**
+ * One run a day has to fit the Apify free plan: $5 a month at $0.004 a record
+ * is 1,250 records, so 40 a day (the per-run free cap is 50).
+ */
+export const DEFAULT_APIFY_MAX_RESULTS = 40;
+/** With a capped run, ask only for notices published this recently. */
+export const APIFY_LOOKBACK_DAYS = 30;
 
 export interface ApifyGovTendersOptions {
   runner: ApifyActorRunner;
@@ -24,14 +29,15 @@ export class ApifyIngestError extends Error {
   }
 }
 
-/** The exact Actor input this source sends (Ben, 2026-12-21). */
-export function apifyGovTendersInput(maxResults: number): Record<string, unknown> {
+/** The Actor input this source sends (Ben, 2026-12-21), limited to recent notices. */
+export function apifyGovTendersInput(maxResults: number, now: Date): Record<string, unknown> {
   return {
     query: '',
     tenderTypes: [...APIFY_TENDER_TYPES],
     includeExemptions: false,
     activeOnly: true,
     onlyNew: false,
+    publishedSince: jerusalemDate(new Date(now.getTime() - APIFY_LOOKBACK_DAYS * 24 * 3600 * 1000)),
     maxResults,
   };
 }
@@ -62,8 +68,9 @@ export class ApifyGovTendersAdapter implements SourceAdapter {
     this.counts.skipped = 0;
     for (const k of Object.keys(this.excluded) as ApifyExclusion[]) this.excluded[k] = 0;
 
+    const now = ctx.now();
     const maxResults = this.opts.maxResults ?? DEFAULT_APIFY_MAX_RESULTS;
-    const records = await this.opts.runner.runSyncGetItems(apifyGovTendersInput(maxResults));
+    const records = await this.opts.runner.runSyncGetItems(apifyGovTendersInput(maxResults, now));
     if (records.length === 0) {
       ctx.log.error('apify gov tenders returned 0 records');
       throw new ApifyIngestError(
@@ -72,7 +79,6 @@ export class ApifyGovTendersAdapter implements SourceAdapter {
       );
     }
 
-    const now = ctx.now();
     const seen = new Set<string>();
     for (const raw of records) {
       const key =

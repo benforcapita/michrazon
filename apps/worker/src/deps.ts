@@ -6,7 +6,7 @@ import type {
   SourceId,
   TokenSecrets,
 } from '@michrazon/core';
-import type { TenderClassifier } from '@michrazon/llm';
+import type { ChatMatcher, ChatUnderstander, TenderClassifier } from '@michrazon/llm';
 import type { RunRecorder } from '@michrazon/ops';
 import type { SuppressionAwareSender } from '@michrazon/mail';
 
@@ -17,6 +17,10 @@ export interface WorkerDeps {
   http: GuardedHttp;
   adapters: Partial<Record<SourceId, SourceAdapter>>;
   classifier: TenderClassifier;
+  /** Set only with UNDERSTANDING_PROVIDER=chat; otherwise profiles are read locally. */
+  chatUnderstander?: ChatUnderstander;
+  /** Set only with MATCHER_PROVIDER=chat; otherwise personal lists are matched locally. */
+  chatMatcher?: ChatMatcher;
   sender: SuppressionAwareSender;
   recorder: RunRecorder;
   secrets: TokenSecrets;

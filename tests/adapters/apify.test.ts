@@ -75,7 +75,7 @@ describe('ApifyActorClient', () => {
       actorId: APIFY_GOV_TENDERS_ACTOR,
       fetchImpl,
     });
-    const input = apifyGovTendersInput(50);
+    const input = apifyGovTendersInput(50, new Date('2026-12-21T05:20:00Z'));
     const items = await client.runSyncGetItems(input);
 
     expect(items).toHaveLength(ITEMS.length);
@@ -93,6 +93,7 @@ describe('ApifyActorClient', () => {
       includeExemptions: false,
       activeOnly: true,
       onlyNew: false,
+      publishedSince: '2026-11-21',
       maxResults: 50,
     });
   });
@@ -182,7 +183,7 @@ describe('apify-gov-tenders adapter (facts-only)', () => {
     const a = new ApifyGovTendersAdapter({ runner, maxResults: 10 });
     const out = await collect(a);
 
-    expect(inputs).toEqual([apifyGovTendersInput(10)]);
+    expect(inputs).toEqual([apifyGovTendersInput(10, NOW)]);
     expect(out.map((t) => t.source_tender_id)).toEqual(['4000700101', '4000700102', '4000700103']);
     expect(a.counts).toEqual({ emitted: 3, skipped: 1 }); // the attachment-link record
     expect(a.excluded).toEqual({ exemption: 1, expired: 1, excluded_publisher: 0, duplicate: 1 });
@@ -392,15 +393,18 @@ describe('Apify config + factory', () => {
     expect(a?.id).toBe('apify_gov_tenders');
     expect(calls).toHaveLength(0);
   });
-  it('defaults to 50 results per run and sends the fixed input', () => {
-    expect(DEFAULT_APIFY_MAX_RESULTS).toBe(50);
-    expect(apifyGovTendersInput(DEFAULT_APIFY_MAX_RESULTS)).toEqual({
+  it('a daily run at the default size fits the free plan (1,250 records a month)', () => {
+    expect(DEFAULT_APIFY_MAX_RESULTS * 31).toBeLessThanOrEqual(1250);
+  });
+  it('asks for recent open notices only', () => {
+    expect(apifyGovTendersInput(DEFAULT_APIFY_MAX_RESULTS, new Date('2026-12-21T05:20:00Z'))).toEqual({
       query: '',
       tenderTypes: ['office', 'central'],
       includeExemptions: false,
       activeOnly: true,
       onlyNew: false,
-      maxResults: 50,
+      publishedSince: '2026-11-21',
+      maxResults: 40,
     });
   });
   it('validates APIFY_TENDERS_MAX_RESULTS', () => {

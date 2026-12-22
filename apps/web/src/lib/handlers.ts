@@ -1,17 +1,25 @@
 import { z } from 'zod';
 import {
   createToken,
+  currentUnderstanding,
+  hasMatchingCriteria,
   TokenError,
   verifyToken,
   type Db,
+  type SubscriberProfile,
+  type SubscriberUnderstanding,
+  type TokenAction,
+  type TokenPayload,
   type TokenSecrets,
 } from '@michrazon/core';
 import type { HandlerRequest, HandlerResult } from './http';
 import { html, json } from './http';
 import type { RateLimiter } from './rateLimit';
 import { createRateLimiter } from './rateLimit';
+import { parseList, parseProfile } from './profileForm';
 
-export const CONSENT_TEXT_VERSION = 'v1';
+/** v2: the form also collects a profile and says what it is used for. */
+export const CONSENT_TEXT_VERSION = 'v2';
 
 export interface WebDeps {
   db: Db;
@@ -37,27 +45,39 @@ const emailSchema = z.string().trim().email().max(254);
 export const emailNorm = (email: string): string => email.trim().toLowerCase();
 
 /** Uniform subscribe response — never reveals whether an address exists. */
-const SUBSCRIBE_OK = { message: 'אם הכתובת קיימת, נשלח מייל אישור.' };
+const subscribeOk = (): HandlerResult => ({
+  ...json(200, { message: 'אם הכתובת קיימת, נשלח מייל אישור.' }),
+  page: '/done/check-email',
+});
 
 export async function handleSubscribe(req: HandlerRequest, deps: WebDeps): Promise<HandlerResult> {
   const body = req.body ?? {};
 
   // Honeypot: a filled hidden field means a bot — fake success, no writes.
   if (typeof body['website'] === 'string' && body['website'] !== '') {
-    return json(200, SUBSCRIBE_OK);
+    return subscribeOk();
   }
 
   if (!deps.rateLimiter.allow(req.clientKey ?? 'anonymous')) {
-    return json(200, SUBSCRIBE_OK); // uniform even on limit
+    return subscribeOk(); // uniform even on limit
   }
 
   const parsed = emailSchema.safeParse(body['email']);
-  if (!parsed.success) return json(200, SUBSCRIBE_OK);
+  if (!parsed.success) return subscribeOk();
   const norm = emailNorm(parsed.data);
 
   const suppression = await deps.db.getSuppression(norm);
   // 'complaint' suppressions are never released automatically (AC-20).
-  if (suppression?.reason === 'complaint') return json(200, SUBSCRIBE_OK);
+  if (suppression?.reason === 'complaint') return subscribeOk();
+
+  // Optional "about you" fields. Never applied to an active subscriber from this
+  // unauthenticated form; they edit through the signed preferences link.
+  const profile = parseProfile(body);
+  const saveSubmittedProfile = async (id: string) => {
+    if (profile.business_type || hasMatchingCriteria(profile)) {
+      await deps.db.saveSubscriberProfile(id, profile);
+    }
+  };
 
   const existing = await deps.db.findSubscriberByEmailNorm(norm);
   let sub;
@@ -68,6 +88,7 @@ export async function handleSubscribe(req: HandlerRequest, deps: WebDeps): Promi
       event: 'signup_submitted',
       textVersion: CONSENT_TEXT_VERSION,
     });
+    await saveSubmittedProfile(sub.id);
   } else if (existing.status === 'unsubscribed') {
     // AC-20: same row back to pending; the 'unsubscribe' suppression stays until confirm.
     sub = await deps.db.withTransaction(async (tx) => {
@@ -80,21 +101,23 @@ export async function handleSubscribe(req: HandlerRequest, deps: WebDeps): Promi
       });
       return reopened;
     });
-    if (!sub) return json(200, SUBSCRIBE_OK);
+    if (!sub) return subscribeOk();
+    await saveSubmittedProfile(sub.id);
   } else if (existing.status === 'pending') {
     // A pending row may never have received its confirm email (e.g. the first
     // send failed after the insert). Re-send, guarded per address so the form
     // can't be used to flood an inbox. No new row, no new consent event.
     const limiter = deps.confirmResendLimiter ?? defaultConfirmResendLimiter;
-    if (!limiter.allow(`confirm-resend:${norm}`, deps.now?.())) return json(200, SUBSCRIBE_OK);
+    if (!limiter.allow(`confirm-resend:${norm}`, deps.now?.())) return subscribeOk();
     sub = existing;
+    await saveSubmittedProfile(sub.id);
   } else {
     // active: nothing to do; cancelled/bounced/complained: never auto-reopened.
-    return json(200, SUBSCRIBE_OK);
+    return subscribeOk();
   }
   const token = createToken({ sub: sub.id, act: 'confirm', secrets: deps.secrets });
   await deps.sendConfirmEmail(parsed.data, `${deps.baseUrl}/confirm?t=${encodeURIComponent(token)}`);
-  return json(200, SUBSCRIBE_OK);
+  return subscribeOk();
 }
 
 const tokenSchema = z.string().min(1).max(2048);
@@ -105,18 +128,25 @@ function tokenFrom(req: HandlerRequest): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-const tokenFail = (): HandlerResult => html(400, errorPage('הקישור אינו תקף או שפג תוקפו. אפשר להירשם מחדש בעמוד הראשי.'));
+const tokenFail = (): HandlerResult => ({
+  ...html(400, messagePage('שגיאה', 'הקישור אינו תקף או שפג תוקפו. אפשר להירשם מחדש בעמוד הראשי.')),
+  page: '/done/link-expired',
+});
 
-export async function handleConfirm(req: HandlerRequest, deps: WebDeps): Promise<HandlerResult> {
-  const token = tokenFrom(req);
-  if (!token) return tokenFail();
-  let payload;
+/** Payload of a valid token for `act`, or null. */
+function readToken(token: string | null, act: TokenAction, deps: WebDeps): TokenPayload | null {
+  if (!token) return null;
   try {
-    payload = verifyToken(token, deps.secrets, 'confirm', deps.now?.() ?? Date.now());
+    return verifyToken(token, deps.secrets, act, deps.now?.() ?? Date.now());
   } catch (e) {
-    if (e instanceof TokenError) return tokenFail();
+    if (e instanceof TokenError) return null;
     throw e;
   }
+}
+
+export async function handleConfirm(req: HandlerRequest, deps: WebDeps): Promise<HandlerResult> {
+  const payload = readToken(tokenFrom(req), 'confirm', deps);
+  if (!payload) return tokenFail();
   const sub = await deps.db.getSubscriberById(payload.sub);
   if (!sub) return tokenFail();
   // Only a pending subscriber can be confirmed: an old confirm token never
@@ -131,19 +161,16 @@ export async function handleConfirm(req: HandlerRequest, deps: WebDeps): Promise
   } else if (sub.status !== 'active') {
     return tokenFail();
   }
-  return html(200, okPage('ההרשמה אושרה. הדיגסט היומי יישלח אליך בימים א׳–ה׳.'));
+  const prefs = createToken({ sub: sub.id, act: 'prefs', secrets: deps.secrets, now: deps.now?.() });
+  return {
+    ...html(200, messagePage('מכרזון', 'ההרשמה אושרה. הדיגסט היומי יישלח אליך בימים א׳–ה׳.')),
+    page: `/done/confirmed?t=${encodeURIComponent(prefs)}`,
+  };
 }
 
 export async function handleUnsubscribe(req: HandlerRequest, deps: WebDeps): Promise<HandlerResult> {
-  const token = tokenFrom(req);
-  if (!token) return tokenFail();
-  let payload;
-  try {
-    payload = verifyToken(token, deps.secrets, 'unsubscribe', deps.now?.() ?? Date.now());
-  } catch (e) {
-    if (e instanceof TokenError) return tokenFail();
-    throw e;
-  }
+  const payload = readToken(tokenFrom(req), 'unsubscribe', deps);
+  if (!payload) return tokenFail();
   const sub = await deps.db.getSubscriberById(payload.sub);
   if (!sub) return tokenFail();
   // One transaction: status + suppression + consent (AC-16).
@@ -152,81 +179,55 @@ export async function handleUnsubscribe(req: HandlerRequest, deps: WebDeps): Pro
     await tx.upsertSuppression(sub.email_norm, 'unsubscribe');
     await tx.appendConsent({ subscriberId: sub.id, event: 'unsubscribed', textVersion: CONSENT_TEXT_VERSION });
   });
-  return json(200, { message: 'הוסרת מהרשימה.' });
+  return { ...json(200, { message: 'הוסרת מהרשימה.' }), page: '/done/unsubscribed' };
 }
 
 export async function handlePrefs(req: HandlerRequest, deps: WebDeps): Promise<HandlerResult> {
-  const token = tokenFrom(req);
-  if (!token) return tokenFail();
-  let payload;
-  try {
-    payload = verifyToken(token, deps.secrets, 'prefs', deps.now?.() ?? Date.now());
-  } catch (e) {
-    if (e instanceof TokenError) return tokenFail();
-    throw e;
-  }
+  const payload = readToken(tokenFrom(req), 'prefs', deps);
+  if (!payload) return tokenFail();
   const sub = await deps.db.getSubscriberById(payload.sub);
   if (!sub) return tokenFail();
 
-  const keywords = Array.isArray(req.body?.['keywords'])
-    ? (req.body!['keywords'] as unknown[]).filter((k): k is string => typeof k === 'string').slice(0, 50)
-    : [];
-  await deps.db.updateSubscriberKeywords(sub.id, keywords);
-  return json(200, { message: 'ההעדפות נשמרו.', keywords });
+  // `profile=1` marks the full form, where an absent field means "cleared".
+  // Without it only the keywords change.
+  if (req.body?.['profile'] === '1') {
+    await deps.db.saveSubscriberProfile(sub.id, parseProfile(req.body));
+  } else {
+    await deps.db.updateSubscriberKeywords(sub.id, parseList(req.body?.['keywords']));
+  }
+  const saved = await deps.db.getSubscriberProfile(sub.id);
+  return {
+    ...json(200, { message: 'ההעדפות נשמרו.', keywords: saved?.keywords ?? [] }),
+    page: `/prefs?t=${encodeURIComponent(tokenFrom(req)!)}&saved=1`,
+  };
 }
 
-// ---------- minimal RTL pages (no third-party scripts, no cookies) ----------
+/** What the preferences page shows; null when the link is not valid. */
+export async function loadPrefs(
+  token: string | undefined,
+  deps: WebDeps,
+): Promise<{
+  email: string;
+  profile: SubscriberProfile;
+  /** Null when the profile says nothing to understand yet. */
+  understanding: SubscriberUnderstanding | null;
+  unsubscribeToken: string;
+} | null> {
+  const payload = readToken(token ?? null, 'prefs', deps);
+  const sub = payload && (await deps.db.getSubscriberById(payload.sub));
+  const profile = sub && (await deps.db.getSubscriberProfile(sub.id));
+  if (!sub || !profile) return null;
+  return {
+    email: sub.email,
+    profile,
+    understanding: hasMatchingCriteria(profile)
+      ? currentUnderstanding(profile, await deps.db.getUnderstanding(sub.id))
+      : null,
+    unsubscribeToken: createToken({ sub: sub.id, act: 'unsubscribe', secrets: deps.secrets }),
+  };
+}
 
-const page = (title: string, inner: string): string => `<!doctype html>
-<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
-<body style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;">${inner}</body></html>`;
-
-const okPage = (msg: string): string => page('מכרזון', `<h1>מכרזון</h1><p>${msg}</p>`);
-const errorPage = (msg: string): string => page('מכרזון — שגיאה', `<h1>שגיאה</h1><p>${msg}</p>`);
-
-export const landingPage = (): string =>
-  page(
-    'מכרזון — התראות מכרזים יומיות',
-    `<h1>מכרזון</h1>
-<p>דיגסט יומי של מכרזים רלוונטיים בתוכנה, דיגיטל ו-AI. שירות פרטי, אינו קשור לגוף ממשלתי.</p>
-<form method="post" action="/api/subscribe">
-  <label>אימייל <input type="email" name="email" required autocomplete="email"></label>
-  <input type="text" name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
-  <button type="submit">הרשמה</button>
-</form>`,
-  );
-
-export const confirmPage = (token: string): string =>
-  page(
-    'אישור הרשמה — מכרזון',
-    `<h1>אישור הרשמה</h1>
-<p>לאישור ההרשמה לדיגסט היומי, לחץ על הכפתור.</p>
-<form method="post" action="/api/confirm">
-  <input type="hidden" name="t" value="${token}">
-  <button type="submit">מאשר/ת</button>
-</form>`,
-  );
-
-export const unsubscribePage = (token: string): string =>
-  page(
-    'הסרה — מכרזון',
-    `<h1>הסרה מהרשימה</h1>
-<p>בטוח להסיר? ההסרה מיידית ובלחיצה אחת.</p>
-<form method="post" action="/api/unsubscribe">
-  <input type="hidden" name="t" value="${token}">
-  <button type="submit">הסר אותי</button>
-</form>`,
-  );
-
-export const prefsPage = (token: string, keywords: string[]): string =>
-  page(
-    'העדפות — מכרזון',
-    `<h1>העדפות</h1>
-<form method="post" action="/api/prefs">
-  <input type="hidden" name="t" value="${token}">
-  <label>מילות מפתח (מופרדות בפסיקים)
-    <input type="text" name="keywords" value="${keywords.join(', ')}">
-  </label>
-  <button type="submit">שמירה</button>
-</form>`,
-  );
+/** Body for clients that are not a browser form; browsers get the pages in app/. */
+const messagePage = (title: string, msg: string): string => `<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${title}</title></head>
+<body><h1>${title}</h1><p>${msg}</p></body></html>`;

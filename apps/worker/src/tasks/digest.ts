@@ -1,13 +1,25 @@
-import { createToken, dedupeAcrossSources, jerusalemDate, type SourceId } from '@michrazon/core';
+import {
+  createToken,
+  dedupeAcrossSources,
+  FIELD_LABELS_HE,
+  hasMatchingCriteria,
+  isField,
+  jerusalemDate,
+  publishedDay,
+  type SourceId,
+  type TenderRow,
+} from '@michrazon/core';
 import {
   digestHeaders,
   digestSubject,
+  MAX_GENERAL_ITEMS,
   renderDigestHtml,
   renderDigestText,
   type DigestItemView,
 } from '@michrazon/mail';
 import type { RunResult } from '@michrazon/ops';
 import type { WorkerDeps } from '../deps.ts';
+import { PersonalListBuilder } from './personalList.ts';
 
 const MAX_SEND_ATTEMPTS = 3;
 
@@ -15,9 +27,23 @@ const sourceLabel = (id: string): string =>
   id === 'datagov_beersheva' ? 'data.gov.il (נתונים פתוחים)' : 'mr.gov.il (רישום מכרזים)';
 // apify_gov_tenders records are mr.gov.il notices, so they share its label.
 
+const itemView = (t: TenderRow): DigestItemView => ({
+  title: t.title,
+  tender_id: t.source_tender_id,
+  publisher: t.publisher ?? undefined,
+  published: t.published_at ?? undefined,
+  deadline: t.submission_deadline?.slice(0, 10),
+  official_url: t.official_url,
+  source_label: sourceLabel(t.source_id),
+});
+
 const heDate = (ymd: string): string => ymd.split('-').reverse().join('.');
 
-/** Build today's digest from tenders first seen since the last sent digest. */
+/**
+ * Build today's digest. Subscribers who described themselves get their own list
+ * of open tenders they were not sent yet; everyone else gets the general list:
+ * the newest tenders of every field first seen since the last sent digest.
+ */
 export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null> {
   return deps.recorder.runOnce('digest', null, async (): Promise<RunResult> => {
     const at = deps.now();
@@ -38,7 +64,10 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
     const { kept, dropped } = dedupeAcrossSources(
       candidates.map((e) => ({ ...e.tender, entry: e })),
     );
-    const eligible = kept.map((k) => k.entry);
+    const newest = kept
+      .map((k) => k.entry)
+      .sort((a, b) => publishedDay(b.tender.published_at).localeCompare(publishedDay(a.tender.published_at)));
+    const eligible = newest.slice(0, MAX_GENERAL_ITEMS);
 
     const digest = await deps.db.createDigest(today);
     await deps.db.replaceDigestItems(
@@ -50,11 +79,36 @@ export async function runDigestBuild(deps: WorkerDeps): Promise<RunResult | null
       })),
     );
     let queued = 0;
+    let personal = 0;
+    let personalEmpty = 0;
+    let lists: PersonalListBuilder | undefined;
     for (const sub of await deps.db.listDeliverableSubscribers(deps.now())) {
+      const profile = await deps.db.getSubscriberProfile(sub.id);
+      if (profile && hasMatchingCriteria(profile)) {
+        lists ??= await PersonalListBuilder.create(deps, at, today);
+        const matches = await lists.build(sub.id, profile);
+        if (matches.length === 0) {
+          personalEmpty += 1; // nothing fits today: no email
+          continue;
+        }
+        await deps.db.replaceSubscriberDigestItems(digest.id, sub.id, matches);
+        personal += 1;
+      } else if (eligible.length === 0) {
+        continue; // nothing new today: no email
+      }
       await deps.db.queueDelivery(digest.id, sub.id);
       queued += 1;
     }
-    return { status: 'ok', counts: { items: eligible.length, queued, cross_source_duplicates: dropped.length } };
+    const counts = {
+      items: eligible.length,
+      over_general_limit: newest.length - eligible.length,
+      queued,
+      cross_source_duplicates: dropped.length,
+      personal,
+      personal_empty: personalEmpty,
+      ...lists?.counts,
+    };
+    return lists?.chatProblem ? { status: 'partial', counts, error: lists.chatProblem } : { status: 'ok', counts };
   }, 'build');
 }
 
@@ -73,20 +127,17 @@ async function sendDeliveries(
     deps.relevanceThreshold,
     at,
   );
-  const views: DigestItemView[] = eligible.map((e) => ({
-    title: e.tender.title,
-    tender_id: e.tender.source_tender_id,
-    publisher: e.tender.publisher ?? undefined,
-    published: e.tender.published_at ?? undefined,
-    deadline: e.tender.submission_deadline?.slice(0, 10),
+  const position = new Map(items.map((i) => [i.tender_id, i.position]));
+  eligible.sort((a, b) => position.get(a.tender.id)! - position.get(b.tender.id)!);
+  const generalViews = eligible.map((e) => ({
+    ...itemView(e.tender),
+    field: isField(e.classification.category) ? FIELD_LABELS_HE[e.classification.category] : undefined,
     // Pilot: digests never carry LLM summaries (PRO-812 §6).
     summary_he: deps.summariesEnabled ? e.classification.summary_he : null,
-    official_url: e.tender.official_url,
-    source_label: sourceLabel(e.tender.source_id),
   }));
-  const attributions = [...new Set(eligible.map((e) => e.tender.source_id))];
-  const attributionTexts: string[] = [];
-  for (const sid of attributions) attributionTexts.push(await deps.attributionBySource(sid as SourceId));
+  const attributionsFor = async (tenders: TenderRow[]): Promise<string[]> =>
+    Promise.all([...new Set(tenders.map((t) => t.source_id))].map((id) => deps.attributionBySource(id as SourceId)));
+  const generalAttributions = await attributionsFor(eligible.map((e) => e.tender));
 
   const dateHe = heDate(today);
   const deliveries = statuses.queuedOnly
@@ -103,6 +154,24 @@ async function sendDeliveries(
       counts['skipped_suppressed'] = (counts['skipped_suppressed'] ?? 0) + 1;
       continue;
     }
+    const personalItems = await deps.db.getSubscriberDigestItems(digest.id, sub.id);
+    const personal = personalItems.length > 0;
+    const open = personalItems.filter(
+      ({ tender: t }) => !t.submission_deadline || new Date(t.submission_deadline) >= at,
+    );
+    const views: DigestItemView[] = personal
+      ? open.map((i) => ({ ...itemView(i.tender), match_reasons: i.reasons }))
+      : generalViews;
+    if (views.length === 0) {
+      // Every deadline passed since the build. Never swap in the general list.
+      await deps.db.markDelivery(digest.id, sub.id, {
+        status: 'failed',
+        error: 'every tender on the list closed before sending',
+        attempts: MAX_SEND_ATTEMPTS,
+      });
+      counts['expired_list'] = (counts['expired_list'] ?? 0) + 1;
+      continue;
+    }
     // Re-check suppression at send time (AC-17: race-safe, fail closed).
     const unsubToken = createToken({ sub: sub.id, act: 'unsubscribe', secrets: deps.secrets });
     const prefsToken = createToken({ sub: sub.id, act: 'prefs', secrets: deps.secrets });
@@ -110,15 +179,17 @@ async function sendDeliveries(
     const view = {
       date_he: dateHe,
       items: views,
-      attributions: attributionTexts,
-      unsubscribe_url: unsubscribeUrl,
+      attributions: personal ? await attributionsFor(open.map((i) => i.tender)) : generalAttributions,
+      // The visible link opens the page: /api/unsubscribe answers POST only.
+      unsubscribe_url: `${deps.appBaseUrl}/unsubscribe?t=${encodeURIComponent(unsubToken)}`,
       prefs_url: `${deps.appBaseUrl}/prefs?t=${encodeURIComponent(prefsToken)}`,
       publisher_block: deps.publisherBlock,
+      personal,
     };
     try {
       const res = await deps.sender.send({
         to: sub.email,
-        subject: digestSubject(views.length, dateHe),
+        subject: digestSubject(views.length, dateHe, personal),
         html: renderDigestHtml(view),
         text: renderDigestText(view),
         headers: digestHeaders({ unsubscribeUrl, unsubscribeMailto: deps.unsubscribeMailto }),

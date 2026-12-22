@@ -6,7 +6,7 @@ import type { LlmCompleteRequest, LlmCompleteResult, LlmProvider } from '@michra
 
 export type LlmFetch = (
   url: string,
-  init: { method: string; headers: Record<string, string>; body: string },
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 export interface ChatCompletionsProviderOptions {
@@ -41,8 +41,9 @@ export class ChatCompletionsProvider implements LlmProvider {
         ],
         temperature: req.temperature,
         max_tokens: req.maxOutputTokens,
-        response_format: { type: 'json_schema', json_schema: { name: 'classification', schema: req.jsonSchema, strict: true } },
+        response_format: { type: 'json_schema', json_schema: { name: 'result', schema: req.jsonSchema, strict: true } },
       }),
+      signal: AbortSignal.timeout(req.timeoutMs),
     });
     const body = (await res.json()) as {
       choices?: { message?: { content?: string } }[];

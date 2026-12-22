@@ -7,3 +7,4 @@ export * from './rateLimiter/index.ts';
 export * from './hash/index.ts';
 export * from './tokens/index.ts';
 export * from './clock/index.ts';
+export * from './match/index.ts';

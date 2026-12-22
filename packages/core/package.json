@@ -7,6 +7,10 @@
     ".": {
       "dist": "./dist/index.js",
       "default": "./src/index.ts"
+    },
+    "./match": {
+      "dist": "./dist/match/index.js",
+      "default": "./src/match/index.ts"
     }
   },
   "scripts": {

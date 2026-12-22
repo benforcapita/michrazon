@@ -5,7 +5,10 @@ step is a deliberate action by Ben.
 
 ## Architecture
 
-- `apps/web` (Vercel): public pages + API. No cookies, sessions, analytics.
+- `apps/web` (Railway service `web`): public pages + API. No cookies, sessions,
+  analytics.
+- **A push to `main` deploys both `web` and `worker` to production.** Apply new
+  migrations first; other branches do not deploy.
 - `apps/worker` (Railway cron `*/30 * * * *`): one tick dispatches tasks whose
   Asia/Jerusalem window is open. Task windows: housekeeping 03:00, ingest
   datagov 05:00 + mrgov 05:20 + apify 05:30, classify 06:00, digest build
@@ -17,7 +20,7 @@ step is a deliberate action by Ben.
 ## First deploy checklist
 
 1. Create Postgres (Supabase). Apply `db/migrations` in order.
-2. Vercel project → root `apps/web`. Env: `APP_BASE_URL`, `DB_URL_WEB`,
+2. Railway service `web` → `apps/web`. The build downloads Google Fonts. Env: `APP_BASE_URL`, `DB_URL_WEB`,
    `TOKEN_HMAC_SECRET`, `TOKEN_HMAC_KID`, `RESEND_API_KEY` (send-limited key if
    available), `RESEND_WEBHOOK_SECRET`, `SENDING_DOMAIN`, `REPLY_TO`,
    `INTERNAL_HEALTH_TOKEN`.
@@ -41,7 +44,7 @@ step is a deliberate action by Ben.
    `nathanmyers/israel-gov-tenders-api`, office + central tenders, active only,
    no exemptions) is seeded disabled by migration 0004 and needs `APIFY_TOKEN`.
    The tick runs it once a day at 05:30 (one Actor run, at most
-   `APIFY_TENDERS_MAX_RESULTS` records, default 50), but only while its row is
+   `APIFY_TENDERS_MAX_RESULTS` records, default 40, notices published in the last 30 days), but only while its row is
    enabled; no migration enables it. Turn it on by hand after review and
    deploy: `update sources set enabled = true where id = 'apify_gov_tenders'`
    (staging first). Try it locally first with `pnpm dryrun:local` (no network,
@@ -101,6 +104,44 @@ resolve names, pass `RAILWAY_PROJECT_ID` / `RAILWAY_ENVIRONMENT_ID` /
 
 Set `LLM_PROVIDER=chat_completions` + `LLM_API_KEY` + `LLM_MODEL` to use the
 OpenAI-compatible path instead (kept in-tree, not the pilot path).
+
+## Personal lists
+
+A subscriber who describes themselves (signup form or `/prefs`) gets their own
+list; everyone else gets the general list, up to 30 of the newest tenders of
+every field. Lists are built inside the existing 07:00 digest build, so there
+is no new schedule. A subscriber with nothing to show gets no email that day.
+
+The build takes the 500 newest open tenders and, per subscriber:
+
+1. **Understands** what they do and want to see, from their own words. This
+   step sees no tenders.
+2. **Matches** open tenders to that, leaves out what they were already sent,
+   and keeps up to 20.
+
+- **Apply migration `0005_subscriber_profiles.sql` before deploying** web or
+  worker: both read the new tables.
+- Each step is `local` by default: no network, no cost.
+- `UNDERSTANDING_PROVIDER=chat` (**paid**): one call per subscriber each time
+  their profile changes, through `LLM_API_KEY` + `LLM_MODEL`. It sends what the
+  subscriber wrote, with emails, phone numbers and links removed, and no
+  address or id. Ben approved sending the profile for this purpose on
+  2026-12-22 (HLD §19, D1).
+- `MATCHER_PROVIDER=chat` (**paid**): one call per subscriber per run, up to 40
+  tenders not judged before. It gets the result of step 1, not the free text.
+- Turning either one on is a separate decision. Both stop at
+  `LLM_DAILY_BUDGET`; an error or a spent budget falls back to local and
+  records the build as `partial`.
+
+Classifier prompt `v2` files every tender under a field of work. After the
+deploy, open tenders classified under `v1` are classified again, newest first,
+up to 50 a day, which counts as normal classifier usage.
+
+Free-plan budget: Apify gives $5 a month and the Actor costs $0.004 a record,
+so about 1,250 records a month, or 40 a day.
+
+Local website preview: `pnpm dev:local` (throwaway Postgres, mail printed to
+the terminal, never sent). `MAIL_TRANSPORT=console` is ignored in production.
 
 ## Monitoring
 

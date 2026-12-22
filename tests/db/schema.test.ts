@@ -102,6 +102,10 @@ describe('RLS', () => {
       'digest_deliveries',
       'pipeline_runs',
       'settings',
+      'subscriber_profiles',
+      'subscriber_understandings',
+      'subscriber_matches',
+      'subscriber_digest_items',
     ];
     const r = await pool.query<{ relname: string; relrowsecurity: boolean }>(
       `select relname, relrowsecurity from pg_class

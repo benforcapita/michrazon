@@ -1,7 +1,7 @@
 // Wiring for the real runtime (Next routes). Handlers take WebDeps so tests
 // inject fakes; this module builds the production one from env + Postgres.
 
-import { loadConfig, type TokenSecrets } from '@michrazon/core';
+import { loadConfig, type MailTransport, type TokenSecrets } from '@michrazon/core';
 import { PostgresDb } from '@michrazon/db';
 import { Pool } from 'pg';
 import { ResendTransport, SuppressionAwareSender, renderConfirmHtml, renderConfirmText, CONFIRM_SUBJECT, confirmHeaders } from '@michrazon/mail';
@@ -22,8 +22,17 @@ export function getWebDeps(env: Record<string, string | undefined> = process.env
   pool = new Pool({ connectionString: cfg.dbUrlWeb });
   const db = new PostgresDb(pool);
 
+  // Local preview only (pnpm dev:local): print the mail, send nothing.
+  const printMail = env['MAIL_TRANSPORT'] === 'console' && env['NODE_ENV'] !== 'production';
+  const printTransport: MailTransport = {
+    send: async (e) => {
+      console.info(`\n[mail not sent] to=${e.to}\n${e.text}\n`);
+      return { messageId: 'local' };
+    },
+  };
+
   const sender = new SuppressionAwareSender({
-    transport: new ResendTransport({
+    transport: printMail ? printTransport : new ResendTransport({
       apiKey: cfg.resendApiKey ?? '',
       from: `מכרזון <alerts@${cfg.sendingDomain ?? 'example.com'}>`,
       replyTo: cfg.replyTo,

@@ -20,8 +20,8 @@ export async function runClassify(deps: WorkerDeps): Promise<RunResult | null> {
     };
     let fallbackReason: string | null = null;
     const at = deps.now();
-    // Expired tenders never reach the classifier; open ones come first (deadline asc).
-    const tenders = await deps.db.listUnclassified(BATCH, at);
+    // Expired tenders never reach the classifier; the newest published come first.
+    const tenders = await deps.db.listUnclassified(BATCH, at, PROMPT_VERSION);
     const today = jerusalemDate(at);
 
     for (const tender of tenders) {
@@ -52,7 +52,7 @@ export async function runClassify(deps: WorkerDeps): Promise<RunResult | null> {
         prompt_version: PROMPT_VERSION,
         is_relevant: outcome.result?.is_relevant ?? false,
         confidence: outcome.result?.confidence ?? 0,
-        category: outcome.result?.category ?? 'other_not_relevant',
+        category: outcome.result?.category ?? 'other',
         summary_he: outcome.result?.summary_he ?? null,
         facts_used: outcome.result?.facts_used ?? [],
         uncertain: outcome.result?.uncertain ?? true,

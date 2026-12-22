@@ -88,6 +88,17 @@ export interface SubscriberRow {
   ended_at: string | null;
 }
 
+/** Cached Chat verdict for one subscriber and tender. */
+export interface SubscriberMatchRow {
+  tender_id: string;
+  tender_hash: string;
+  profile_hash: string;
+  matcher_id: string;
+  is_match: boolean;
+  score: number;
+  reasons: string[];
+}
+
 export interface ConsentRow {
   id: number;
   subscriber_id: string;

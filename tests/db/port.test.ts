@@ -91,7 +91,7 @@ describe('Db port — tenders, classifications, digests', () => {
       prompt_version: 'v1',
       is_relevant: true,
       confidence: 0.9,
-      category: 'ai_ml_automation',
+      category: 'software_it',
       summary_he: 'סיכום',
       facts_used: ['title'],
       uncertain: false,
@@ -119,7 +119,7 @@ describe('Db port — tenders, classifications, digests', () => {
     expect(await db.lastSentDigestDate()).toBe('2026-11-24');
   });
 
-  it('listUnclassified + listDigestEligible exclude expired tenders (asOf)', async () => {
+  it('listUnclassified (newest first) + listDigestEligible exclude expired tenders (asOf)', async () => {
     const asOf = new Date('2026-06-15T09:00:00.000Z');
     const mk = (id: string, deadline: string | undefined, publishedAt?: string) =>
       db.upsertTender({
@@ -140,9 +140,9 @@ describe('Db port — tenders, classifications, digests', () => {
     expect(ids).not.toContain(expired.id);
     expect(ids).toContain(open.id);
     expect(ids).toContain(undated.id);
-    // soonest deadline first; undated after every dated open tender
+    // newest published first, whatever the deadline
+    expect(ids.indexOf(undated.id)).toBeLessThan(ids.indexOf(soon.id));
     expect(ids.indexOf(soon.id)).toBeLessThan(ids.indexOf(open.id));
-    expect(ids.indexOf(open.id)).toBeLessThan(ids.indexOf(undated.id));
 
     for (const t of [expired, open, undated]) {
       await db.insertClassification({
@@ -152,7 +152,7 @@ describe('Db port — tenders, classifications, digests', () => {
         prompt_version: 'v1',
         is_relevant: true,
         confidence: 0.9,
-        category: 'software_dev',
+        category: 'software_it',
         summary_he: null,
         facts_used: ['title'],
         uncertain: false,

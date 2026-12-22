@@ -9,6 +9,8 @@ import { PostgresDb } from '@michrazon/db';
 import { DatagovBeershevaAdapter, MrGovListingAdapter } from '@michrazon/adapters';
 import {
   ChatCompletionsClassifier,
+  ChatMatcher,
+  ChatUnderstander,
   createJevSystemOneClient,
   DEFAULT_RELEVANCE_THRESHOLD,
   JevClassifier,
@@ -64,6 +66,30 @@ function buildClassifier(cfg: AppConfig, fetchJson: JevFetch): TenderClassifier 
     }),
     { summariesEnabled: cfg.summariesEnabled },
   );
+}
+
+/** Chat for personal lists: each step only when asked for, and only with a key. */
+function buildChat(
+  cfg: AppConfig,
+  fetchJson: JevFetch,
+): Pick<WorkerDeps, 'chatUnderstander' | 'chatMatcher'> {
+  if (cfg.understandingProvider !== 'chat' && cfg.matcherProvider !== 'chat') return {};
+  if (!cfg.llmApiKey) {
+    consoleLogger.warn('Chat is configured without LLM_API_KEY; personal lists are built locally');
+    return {};
+  }
+  const model = cfg.llmModel ?? 'gpt-4o-mini';
+  const provider = new ChatCompletionsProvider({
+    apiKey: cfg.llmApiKey,
+    model,
+    fetchImpl: fetchJson,
+  });
+  return {
+    ...(cfg.understandingProvider === 'chat'
+      ? { chatUnderstander: new ChatUnderstander(provider, model) }
+      : {}),
+    ...(cfg.matcherProvider === 'chat' ? { chatMatcher: new ChatMatcher(provider, model) } : {}),
+  };
 }
 
 export function buildWorkerDeps(env: Record<string, string | undefined>): {
@@ -142,6 +168,7 @@ export function buildWorkerDeps(env: Record<string, string | undefined>): {
       ...(apify ? { apify_gov_tenders: apify } : {}),
     },
     classifier: buildClassifier(cfg, fetchJson),
+    ...buildChat(cfg, fetchJson),
     sender,
     recorder: new RunRecorder({ db, alerts, log: consoleLogger }),
     secrets,

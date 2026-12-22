@@ -1,3 +1,4 @@
+import { FIELDS } from '@michrazon/core';
 import { z } from 'zod';
 
 // Structured input to the classifier (LLD §8.2). Facts only — for yellow
@@ -21,17 +22,8 @@ export const FACTS_USED_ENUM = [
   'open_data_fields',
 ] as const;
 
-export const CATEGORY_ENUM = [
-  'software_dev',
-  'web_mobile',
-  'cloud_devops',
-  'security',
-  'data_bi',
-  'ai_ml_automation',
-  'ux_marketing_digital',
-  'it_services',
-  'other_not_relevant',
-] as const;
+/** The tender's main field of work. */
+export const CATEGORY_ENUM = [...FIELDS, 'other'] as const;
 
 export const classificationResultSchema = z
   .object({

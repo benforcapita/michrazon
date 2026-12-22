@@ -41,7 +41,7 @@ const GOOD_LLM: LlmProvider = {
   async complete() {
     return {
       text: JSON.stringify({
-        is_relevant: true, confidence: 0.95, category: 'software_dev',
+        is_relevant: true, confidence: 0.95, category: 'software_it',
         summary_he: 'מכרז רלוונטי.', facts_used: ['title'], uncertain: false,
       }),
       inputTokens: 10, outputTokens: 5, modelId: 'mock',
@@ -392,7 +392,7 @@ const JEV_OK = {
   model: 'jev-test',
   answers: {
     relevance: { type: 'choice', choice: 'relevant', confidence: 0.9 },
-    category: { type: 'choice', choice: 'software_dev', confidence: 0.9 },
+    category: { type: 'choice', choice: 'software_it', confidence: 0.9 },
   },
   usage: { input_tokens: 10, output_tokens: 5 },
 };
@@ -540,7 +540,7 @@ describe('expired tenders (first live Beersheva run)', () => {
         prompt_version: 'v1',
         is_relevant: true,
         confidence: 0.95,
-        category: 'software_dev',
+        category: 'software_it',
         summary_he: null,
         facts_used: ['title'],
         uncertain: false,
