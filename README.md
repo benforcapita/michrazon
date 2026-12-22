@@ -5,7 +5,7 @@ Hebrew daily email alerts for new Israeli public tenders matched to **each subsc
 > **Focus changed on 2026-12-22:** Michrazon is no longer limited to software, digital and AI. The decision and what was built for it are in [HLD §19](docs/design/HLD.md).
 
 ## Status
-- **Design approved for ticketing only. Development has NOT started.** Every implementation ticket waits for Ben's explicit go.
+- **Current state and next step: [docs/HANDOFF.md](docs/HANDOFF.md).** Merging, migrations and deploys wait for Ben's explicit go.
 - Design: HLD + LLD tracked on Linear `PRO-771`.
 - Repo is **public only for the duration of active development** (free GitHub Actions); it goes back to private when the project ends.
 
