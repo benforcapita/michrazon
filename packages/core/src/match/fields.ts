@@ -62,6 +62,7 @@ export const FIELD_TERMS: Record<Field, readonly string[]> = {
     'שיפוצי',
     'קבלן בניין',
     'קבלן שיפוצים',
+    'קבלן תשתיות',
     'עבודות עפר',
     'סלילה',
     'סלילת',
