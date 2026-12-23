@@ -18,10 +18,13 @@ export function normalizeForMatch(s: string): string {
 
 const patterns = new Map<string, RegExp | null>();
 
+const HEBREW_SUFFIX = '(?:איות|אימ|אית|יות|ינו|יהמ|אי|ימ|ות|ית|יה|יו|ת|ה|י|ו|מ|נ)?(?= |$)';
+
 /**
  * Whole-word for Latin terms ("ai" is not in "maintenance"). A Hebrew term may
  * carry attached prefixes (ב/ל/ה/ו/מ/ש/כ), a definite article between words
- * and, from three letters up, a suffix ("ענן" finds "בענן" and "עננית").
+ * and, from three letters up, a Hebrew inflectional suffix ("ענן" finds "בענן"
+ * and "עננית", while "נגר" does not match "נגררת").
  */
 function termPattern(term: string): RegExp | null {
   const cached = patterns.get(term);
@@ -33,7 +36,7 @@ function termPattern(term: string): RegExp | null {
     const escaped = words.map((w) => w.replace(/[+#]/g, '\\$&'));
     const last = words.at(-1)!;
     const prefix = isHebrew(words[0]!) ? '[והבלמשכ]{0,3}' : '';
-    const suffix = isHebrew(last) && last.length >= 3 ? '' : '(?= |$)';
+    const suffix = isHebrew(last) && last.length >= 3 ? HEBREW_SUFFIX : '(?= |$)';
     re = new RegExp(`(?:^| )${prefix}${escaped.join(' ה?')}${suffix}`, 'u');
   }
   if (patterns.size > 5000) patterns.clear();
@@ -51,8 +54,11 @@ const words = (s: string): string[] => normalizeForMatch(s).split(' ').filter(Bo
 const GENERIC = new Set(
   words(
     `שירות שירותי שירותים אספקה אספקת ביצוע עבודה עבודות הקמה הקמת הפעלה הפעלת תחזוקה תחזוקת ניהול פיתוח
+     אחזקה אחזקת התקנה התקנת תיקון תיקוני תיקונים שיקום שדרוג בדיקה בדיקת בדיקות תשתית תשתיות אירוע אירועים אירועי
      מכרז מכרזים פומבי הצעות מחיר פרויקט פרויקטים מתן קבלת עבור מערכת מערכות ציבורי ציבוריים ציבור
      חברה חברת עסק עסקי בעל בעלת בעלים קבלן קבלנית סטודיו משרד משרדי צוות מקצועי מומחה מומחית תחום בתחום
+     מוסמך מוסמכת מוסמכים מוסמכות מורשה מורשית מורשים רשום רשומה בכיר בכירה עצמאי עצמאית פרטי פרטית
+     כללי כללית כלליים שוטף שוטפת שוטפים קבוע קבועה מיוחד מיוחדת
      אנחנו אני שלנו שלי עושים עושה עובדים עובד מחפשים מחפש מחפשת רוצים רוצה מעוניינים בעיקר גדול גדולים
      קטן קטנים קטנה בינוני רשות רשויות רשויות עירייה עיריות ממשלה ממשלתי ממשלתיים ישראל ארץ אזור צפון דרום מרכז
      שנים ניסיון לקוחות כולל the and for with services service company`,
@@ -81,9 +87,9 @@ export function specificWords(s: string, minLength: number): string[] {
   ];
 }
 
-// Names of public bodies, and "הסכם מסגרת", that contain a word of some field.
+// Names of public bodies, recipient groups, and "הסכם מסגרת" that contain a word of some field.
 const NOT_THE_WORK =
-  /(^| )[ולבשמה]{0,2}(?:משרד ה\S+(?: וה\S+)?|ביטוח לאומי|חברת החשמל|מערך הדיגיטל|מסגרת)(?= |$)/g;
+  /(^| )[ולבשמה]{0,2}(?:משרד ה\S+(?: וה\S+)?|ביטוח לאומי|חברת החשמל|מערך הדיגיטל|(?:עובדי|צוותי) הוראה|מסגרת)(?= |$)/g;
 
 /**
  * Tender text that describes the work. A ministry's name is not the work:
