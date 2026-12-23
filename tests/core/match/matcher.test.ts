@@ -149,6 +149,7 @@ describe('understanding a subscriber locally', () => {
     expect(fieldsIn(workText('הפעלת תוכנית חינוכית חוץ בית ספרית'))).toEqual([
       'education_training',
     ]);
+    expect(fieldsIn(workText('ניהול ותפעול אירועים עירוניים'))).toEqual(['events_culture']);
   });
 });
 
