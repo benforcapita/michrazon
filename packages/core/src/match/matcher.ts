@@ -86,7 +86,13 @@ export function matchTender(
   }
 
   // Only limits were given (a lead time, an exclusion): every field is welcome.
-  const anyWork = u.fields.length === 0 && u.terms.length === 0 && p.keywords.length === 0;
+  const anyWork =
+    u.fields.length === 0 &&
+    u.terms.length === 0 &&
+    p.keywords.length === 0 &&
+    !p.profession &&
+    !p.looking_for &&
+    !p.about;
   if (score === 0 && !anyWork) return null;
   if (anyWork) score = 0.5;
 

@@ -84,10 +84,52 @@ describe('understanding a subscriber locally', () => {
   });
 
   it('generic words are not a profession', () => {
-    for (const w of ['שירותים', 'חברה', 'ניהול פרויקטים לעיריות', '2026']) {
+    for (const w of [
+      'שירותים',
+      'חברה',
+      'ניהול פרויקטים לעיריות',
+      '2026',
+      'מוסמכת',
+      'תיקון ושיקום',
+      'תשתיות',
+      'לאירועים',
+    ]) {
       expect(isSpecificTerm(w), w).toBe(false);
     }
     expect(isSpecificTerm('קייטרינג')).toBe(true);
+    expect(isSpecificTerm('הפקת אירועים')).toBe(true);
+  });
+
+  it('profession qualifiers and generic action nouns do not match unrelated tenders', () => {
+    expect(
+      hit(
+        { profession: 'חשמלאית מוסמכת', fields: ['electrical_energy'] },
+        'מעבדה מטרולוגית מוסמכת',
+      ),
+    ).toBeNull();
+    expect(
+      hit({ profession: 'תיקון ושיקום כינורות' }, 'שיקום שטחי גינון ועבודות גיזום עצים'),
+    ).toBeNull();
+    expect(
+      hit(
+        { profession: 'תחזוקת תשתיות תקשוב', fields: ['software_it'] },
+        'תכנון מערכות תשתיות מים',
+      ),
+    ).toBeNull();
+    expect(
+      understandLocally(profile({ profession: 'קייטרינג לאירועים', fields: ['food'] })).fields,
+    ).toEqual(['food']);
+    expect(
+      understandLocally(profile({ profession: 'קבלן תשתיות מחשוב', fields: ['software_it'] }))
+        .fields,
+    ).toEqual(['software_it']);
+    expect(hit({ profession: 'קבלן תשתיות' }, BOARD.catering)).toBeNull();
+    expect(
+      hit(
+        { profession: 'קייטרינג לאירועים', fields: ['food'] },
+        'מערכת חיישנים לזיהוי אירועים חריגים',
+      ),
+    ).toBeNull();
   });
 
   it('every field recognizes its own words', () => {
@@ -96,12 +138,20 @@ describe('understanding a subscriber locally', () => {
     }
   });
 
-  it('names of public bodies are not the work', () => {
+  it('names of public bodies and recipient groups are not the work', () => {
     expect(fieldsIn(workText('שירותי ניקיון למשרד הבינוי והשיכון'))).toEqual([
       'cleaning_maintenance',
     ]);
     expect(fieldsIn(workText('כיבוד עבור המוסד לביטוח לאומי'))).toEqual(['food']);
     expect(fieldsIn(workText('הסכם מסגרת לגינון'))).toEqual(['gardening_environment']);
+    expect(fieldsIn(workText('שירותי הסעות תלמידים ועובדי הוראה למוסדות חינוך'))).toEqual([
+      'transport',
+    ]);
+    expect(fieldsIn(workText('השתלמות מקצועית לעובדי הוראה'))).toEqual(['education_training']);
+    expect(fieldsIn(workText('הפעלת תוכנית חינוכית חוץ בית ספרית'))).toEqual([
+      'education_training',
+    ]);
+    expect(fieldsIn(workText('ניהול ותפעול אירועים עירוניים'))).toEqual(['events_culture']);
   });
 });
 
@@ -119,6 +169,7 @@ describe('matching', () => {
     ['AI', 'maintenance of elevators'],
     ['bi', 'mobile units'],
     ['.*', 'שירותי ניקיון'],
+    ['נגר', 'רכש טרקטור ועגלה נגררת'],
   ])('keyword "%s" does not find "%s"', (keyword, title) => {
     expect(hit({ keywords: [keyword] }, title)).toBeNull();
   });
