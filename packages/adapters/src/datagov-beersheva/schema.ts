@@ -14,7 +14,7 @@ export const datagovTenderSchema = z
       .optional(),
     submission_deadline: z.string().optional(),
     official_url: z.string().url(),
-    open_data_fields: z.record(z.unknown()).optional(),
+    open_data_fields: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
