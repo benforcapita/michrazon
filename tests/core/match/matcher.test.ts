@@ -119,9 +119,11 @@ describe('understanding a subscriber locally', () => {
     expect(
       understandLocally(profile({ profession: 'קייטרינג לאירועים', fields: ['food'] })).fields,
     ).toEqual(['food']);
-    expect(understandLocally(profile({ profession: 'קבלן תשתיות' })).fields).toEqual([
-      'construction',
-    ]);
+    expect(
+      understandLocally(profile({ profession: 'קבלן תשתיות מחשוב', fields: ['software_it'] }))
+        .fields,
+    ).toEqual(['software_it']);
+    expect(hit({ profession: 'קבלן תשתיות' }, BOARD.catering)).toBeNull();
     expect(
       hit(
         { profession: 'קייטרינג לאירועים', fields: ['food'] },
