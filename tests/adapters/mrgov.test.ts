@@ -12,6 +12,10 @@ import {
 import { makeCtx, makeMockHttp } from '../helpers/mockHttp';
 
 const LISTING_HTML = readFileSync(join(__dirname, '../fixtures/mrgov/listing.html'), 'utf8');
+const LIVE_SHAPE_HTML = readFileSync(
+  join(__dirname, '../fixtures/mrgov/listing.live-shape.html'),
+  'utf8',
+);
 const ROBOTS_URL = 'https://mr.gov.il/robots.txt';
 const pageUrl = (p: number) => `https://mr.gov.il/ilgstorefront/he/tenders?page=${p}`;
 
@@ -148,6 +152,47 @@ describe('mrgov-listing adapter (facts-only)', () => {
     for await (const t of adapter().fetchSince(makeCtx(m2.http), new Date(0))) out.push(t);
     expect(out).toHaveLength(2);
     expect(m2.requested).toContain(ROBOTS_URL);
+  });
+
+  it('parses live mr.gov.il storefront result-container cards into MrGovFacts', async () => {
+    const searchUrl = (p: number) => `https://mr.gov.il/ilgstorefront/he/search/?s=TENDER&page=${p}`;
+    const { http } = makeMockHttp({
+      [ROBOTS_URL]: { status: 200, body: '<html>homepage redirect</html>' },
+      [searchUrl(1)]: { body: LIVE_SHAPE_HTML, headers: { 'content-type': 'text/html; charset=utf-8' } },
+      [searchUrl(2)]: { body: '<html><body></body></html>', headers: { 'content-type': 'text/html' } },
+    });
+    const a = new MrGovListingAdapter({ listingPageUrl: searchUrl, maxPages: 2 });
+    const out = await collect(a, http);
+
+    expect(out).toHaveLength(3);
+    expect(a.counts).toEqual({ emitted: 3, skipped: 0 });
+
+    expect(out[0]).toEqual({
+      source_id: 'mrgov_listing',
+      source_tender_id: '4000627050',
+      title: 'תיחור לקבלת שירותי תגובה לאירועי סייבר (INCIDENT RESPONSE – IR) ופורנזיקה דיגיטלית (DFIR)',
+      publisher: 'משרד החינוך - המינהל לחינוך התיישבותי פנימייתי ועליית הנוער',
+      published_at: '2026-12-24',
+      // 18/01/2027 12:00 Jerusalem (winter, UTC+2) -> 10:00 UTC
+      submission_deadline: '2027-01-18T10:00:00.000Z',
+      official_url: 'https://mr.gov.il/ilgstorefront/he/p/4000627050',
+    });
+
+    // Multiline <h2> title collapses to single spaces.
+    expect(out[1]!.source_tender_id).toBe('4000623133');
+    expect(out[1]!.title).toBe('מכרז 018/2026 למתן שירותי פיתוח ותפעול מערכות מידע');
+    expect(out[1]!.publisher).toBe('משרד ראש הממשלה - נציבות שירות המדינה');
+    expect(out[1]!.published_at).toBe('2026-10-21');
+    expect(out[1]!.submission_deadline).toBe('2027-01-18T12:00:00.000Z');
+
+    // Footer links outside .result-container are never parsed as items.
+    expect(out[2]!.source_tender_id).toBe('4000625612');
+    for (const item of out) {
+      expect(MrGovFacts.safeParse(item).success).toBe(true);
+      for (const k of Object.keys(item)) {
+        expect(FORBIDDEN_MRGOV_KEYS).not.toContain(k);
+      }
+    }
   });
 });
 

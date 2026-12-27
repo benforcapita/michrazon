@@ -2,9 +2,10 @@ import { isDocumentLike, jerusalemWallToUtc } from '@michrazon/core';
 import { isoDate, parseIsraeliDate } from '../datagov-beersheva/parse.ts';
 import { namesRedMunicipality } from '../redPublisher.ts';
 
-// Listing-page parsing (LLD §4.2). The real mr.gov.il DOM is TBD, so every
-// pattern is configurable; the defaults match the storefront markup shape we
-// observed (tender cards linking to /ilgstorefront/... detail pages).
+// Listing-page parsing (LLD §4.2). Matches the live mr.gov.il SAP Commerce
+// storefront markup (`<div class="result-container">` cards with Hebrew
+// label/value spans) and falls back to the legacy `<article class="tender">`
+// fixture shape when no result-container blocks are present.
 
 export interface MrGovParserConfig {
   /** Global regex matching one tender item block in the listing HTML. */
@@ -29,6 +30,51 @@ export const DEFAULT_PARSER: MrGovParserConfig = {
   deadline: /\bclass="[^"]*\bdeadline\b[^"]*"[^>]*>([\s\S]*?)</i,
 };
 
+export const LIVE_STOREFRONT_FIELDS: Omit<MrGovParserConfig, 'itemBlock'> = {
+  href: /<a\b[^>]*\bhref="([^"]+)"/i,
+  tenderId: /מס(?:'|&#39;|&apos;|׳)?\s*פרסום\s*:[\s\S]*?<\/span>\s*<span\b[^>]*>([\s\S]*?)<\/span>/i,
+  title: /<a\b[^>]*\bhref="[^"]+"[^>]*>([\s\S]*?)<\/a>/i,
+  publisher: /שם\s+המפרסם\s*:[\s\S]*?<\/span>\s*<span\b[^>]*>([\s\S]*?)<\/span>/i,
+  publishedAt: /תאריך\s+פרסום\s*:[\s\S]*?<\/span>\s*<span\b[^>]*>([\s\S]*?)<\/span>/i,
+  deadline: /מועד\s+אחרון\s+להגשה\s*:[\s\S]*?<\/span>\s*<span\b[^>]*>([\s\S]*?)<\/span>/i,
+};
+
+const RESULT_CONTAINER_OPEN = /<div\b[^>]*\bclass="[^"]*\bresult-container\b[^"]*"[^>]*>/gi;
+const DIV_TAG = /<\/?div\b[^>]*>/gi;
+
+/**
+ * Extract balanced `<div class="result-container">...</div>` blocks from the
+ * live mr.gov.il storefront HTML. Tag-depth balancing handles nested `<div>`
+ * elements inside each card without bleeding into subsequent sections.
+ */
+export function extractResultContainerBlocks(html: string): string[] {
+  const blocks: string[] = [];
+  const openRe = new RegExp(RESULT_CONTAINER_OPEN.source, RESULT_CONTAINER_OPEN.flags);
+  let startMatch: RegExpExecArray | null;
+  while ((startMatch = openRe.exec(html)) !== null) {
+    const start = startMatch.index;
+    const tagRe = new RegExp(DIV_TAG.source, DIV_TAG.flags);
+    tagRe.lastIndex = start + startMatch[0].length;
+    let depth = 1;
+    let tagMatch: RegExpExecArray | null;
+    let end = html.length;
+    while ((tagMatch = tagRe.exec(html)) !== null) {
+      if (tagMatch[0].startsWith('</')) {
+        depth -= 1;
+        if (depth === 0) {
+          end = tagMatch.index + tagMatch[0].length;
+          break;
+        }
+      } else if (!tagMatch[0].endsWith('/>')) {
+        depth += 1;
+      }
+    }
+    blocks.push(html.slice(start, end));
+    openRe.lastIndex = end;
+  }
+  return blocks;
+}
+
 export interface RawListingItem {
   href: string;
   block: string;
@@ -52,23 +98,48 @@ export const cleanText = (s: string | undefined): string | undefined => {
   return out === '' ? undefined : out;
 };
 
-/** Extract raw item blocks + fields from one listing page. */
-export function parseListing(html: string, cfg: MrGovParserConfig = DEFAULT_PARSER): RawListingItem[] {
+function extractItemsFromBlocks(
+  blocks: readonly string[],
+  fieldsCfg: Omit<MrGovParserConfig, 'itemBlock'>,
+): RawListingItem[] {
   const items: RawListingItem[] = [];
-  const re = new RegExp(cfg.itemBlock.source, cfg.itemBlock.flags);
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html)) !== null) {
-    const block = m[0];
-    const hrefMatch = cfg.href.exec(block);
+  for (const block of blocks) {
+    const hrefMatch = fieldsCfg.href.exec(block);
     if (!hrefMatch?.[1]) continue;
     const fields: Record<string, string | undefined> = {};
     for (const key of ['tenderId', 'title', 'publisher', 'publishedAt', 'deadline'] as const) {
-      const pattern = cfg[key];
+      const pattern = fieldsCfg[key];
       fields[key] = pattern ? cleanText(pattern.exec(block)?.[1]) : undefined;
     }
     items.push({ href: hrefMatch[1], block, fields });
   }
   return items;
+}
+
+/** Extract raw item blocks + fields from one listing page. */
+export function parseListing(html: string, cfg: MrGovParserConfig = DEFAULT_PARSER): RawListingItem[] {
+  if (cfg.itemBlock === DEFAULT_PARSER.itemBlock) {
+    const containers = extractResultContainerBlocks(html);
+    if (containers.length > 0) {
+      const fieldsCfg: Omit<MrGovParserConfig, 'itemBlock'> = {
+        href: cfg.href === DEFAULT_PARSER.href ? LIVE_STOREFRONT_FIELDS.href : cfg.href,
+        tenderId: cfg.tenderId === DEFAULT_PARSER.tenderId ? LIVE_STOREFRONT_FIELDS.tenderId : cfg.tenderId,
+        title: cfg.title === DEFAULT_PARSER.title ? LIVE_STOREFRONT_FIELDS.title : cfg.title,
+        publisher: cfg.publisher === DEFAULT_PARSER.publisher ? LIVE_STOREFRONT_FIELDS.publisher : cfg.publisher,
+        publishedAt: cfg.publishedAt === DEFAULT_PARSER.publishedAt ? LIVE_STOREFRONT_FIELDS.publishedAt : cfg.publishedAt,
+        deadline: cfg.deadline === DEFAULT_PARSER.deadline ? LIVE_STOREFRONT_FIELDS.deadline : cfg.deadline,
+      };
+      return extractItemsFromBlocks(containers, fieldsCfg);
+    }
+  }
+
+  const blocks: string[] = [];
+  const re = new RegExp(cfg.itemBlock.source, cfg.itemBlock.flags);
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    blocks.push(m[0]);
+  }
+  return extractItemsFromBlocks(blocks, cfg);
 }
 
 export interface NormalizedListingItem {
